@@ -1,0 +1,181 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the vendored Carbon engine > plans a busy shop the same way 1`] = `
+[
+  {
+    "item": "city-bike",
+    "orders": [
+      "Make 4 release 2027-01-03 due 2027-01-10",
+      "Make 6 release 2027-01-10 due 2027-01-17",
+      "Make 6 release 2027-01-17 due 2027-01-24",
+      "Make 6 release 2027-01-24 due 2027-01-31",
+      "Make 6 release 2027-01-31 due 2027-02-07",
+      "Make 6 release 2027-02-07 due 2027-02-14",
+      "Make 6 release 2027-02-14 due 2027-02-21",
+      "Make 6 release 2027-02-21 due 2027-02-28",
+      "Make 6 release 2027-02-28 due 2027-03-07",
+      "Make 6 release 2027-03-07 due 2027-03-14",
+    ],
+  },
+  {
+    "item": "cargo-bike",
+    "orders": [
+      "Make 3 release 2027-01-03 due 2027-01-10",
+      "Make 3 release 2027-01-10 due 2027-01-17",
+      "Make 3 release 2027-01-17 due 2027-01-24",
+      "Make 3 release 2027-01-24 due 2027-01-31",
+      "Make 3 release 2027-01-31 due 2027-02-07",
+      "Make 3 release 2027-02-07 due 2027-02-14",
+      "Make 3 release 2027-02-14 due 2027-02-21",
+      "Make 3 release 2027-02-21 due 2027-02-28",
+      "Make 3 release 2027-02-28 due 2027-03-07",
+      "Make 3 release 2027-03-07 due 2027-03-14",
+    ],
+  },
+  {
+    "item": "frame",
+    "orders": [
+      "Make 3 release 2026-12-27 due 2027-01-03",
+      "Make 9 release 2027-01-03 due 2027-01-10",
+      "Make 9 release 2027-01-10 due 2027-01-17",
+      "Make 9 release 2027-01-17 due 2027-01-24",
+      "Make 9 release 2027-01-24 due 2027-01-31",
+      "Make 9 release 2027-01-31 due 2027-02-07",
+      "Make 9 release 2027-02-07 due 2027-02-14",
+      "Make 9 release 2027-02-14 due 2027-02-21",
+      "Make 9 release 2027-02-21 due 2027-02-28",
+      "Make 9 release 2027-02-28 due 2027-03-07",
+    ],
+  },
+  {
+    "item": "cargo-box",
+    "orders": [
+      "Make 2 release 2026-12-27 due 2027-01-03",
+      "Make 3 release 2027-01-03 due 2027-01-10",
+      "Make 3 release 2027-01-10 due 2027-01-17",
+      "Make 3 release 2027-01-17 due 2027-01-24",
+      "Make 3 release 2027-01-24 due 2027-01-31",
+      "Make 3 release 2027-01-31 due 2027-02-07",
+      "Make 3 release 2027-02-07 due 2027-02-14",
+      "Make 3 release 2027-02-14 due 2027-02-21",
+      "Make 3 release 2027-02-21 due 2027-02-28",
+      "Make 3 release 2027-02-28 due 2027-03-07",
+    ],
+  },
+  {
+    "item": "wheel",
+    "orders": [
+      "Buy 16 release 2027-01-03 due 2027-01-10",
+      "Buy 20 release 2027-01-10 due 2027-01-17",
+      "Buy 16 release 2027-01-17 due 2027-01-24",
+      "Buy 20 release 2027-01-24 due 2027-01-31",
+      "Buy 16 release 2027-01-31 due 2027-02-07",
+      "Buy 20 release 2027-02-07 due 2027-02-14",
+      "Buy 16 release 2027-02-14 due 2027-02-21",
+      "Buy 20 release 2027-02-21 due 2027-02-28",
+      "Buy 16 release 2027-02-28 due 2027-03-07",
+    ],
+  },
+  {
+    "item": "tube",
+    "orders": [
+      "Buy 36 release 2026-12-27 due 2027-01-03",
+      "Buy 36 release 2027-01-03 due 2027-01-10",
+      "Buy 36 release 2027-01-10 due 2027-01-17",
+      "Buy 36 release 2027-01-17 due 2027-01-24",
+      "Buy 36 release 2027-01-24 due 2027-01-31",
+      "Buy 36 release 2027-01-31 due 2027-02-07",
+      "Buy 36 release 2027-02-07 due 2027-02-14",
+      "Buy 36 release 2027-02-14 due 2027-02-21",
+      "Buy 36 release 2027-02-21 due 2027-02-28",
+    ],
+  },
+  {
+    "item": "sheet",
+    "orders": [
+      "Buy 6 release 2026-12-20 due 2027-01-03",
+      "Buy 6 release 2026-12-27 due 2027-01-10",
+      "Buy 6 release 2027-01-03 due 2027-01-17",
+      "Buy 6 release 2027-01-10 due 2027-01-24",
+      "Buy 6 release 2027-01-17 due 2027-01-31",
+      "Buy 6 release 2027-01-24 due 2027-02-07",
+      "Buy 6 release 2027-01-31 due 2027-02-14",
+      "Buy 6 release 2027-02-07 due 2027-02-21",
+      "Buy 6 release 2027-02-14 due 2027-02-28",
+    ],
+  },
+]
+`;
+
+exports[`the vendored Carbon engine > schedules the first released jobs the same way 1`] = `
+{
+  "jobs": [
+    {
+      "committedDueDate": "2027-01-10",
+      "decidedBy": null,
+      "jobId": "J-1",
+      "late": false,
+      "projectedFinish": 1799157600000,
+      "projectedFinishDay": "2027-01-05",
+      "sequence": 0,
+    },
+    {
+      "committedDueDate": "2027-01-17",
+      "decidedBy": "dueDate",
+      "jobId": "J-2",
+      "late": false,
+      "projectedFinish": 1799406000000,
+      "projectedFinishDay": "2027-01-08",
+      "sequence": 1,
+    },
+    {
+      "committedDueDate": "2027-01-24",
+      "decidedBy": "dueDate",
+      "jobId": "J-3",
+      "late": false,
+      "projectedFinish": 1799769600000,
+      "projectedFinishDay": "2027-01-12",
+      "sequence": 2,
+    },
+    {
+      "committedDueDate": "2027-01-31",
+      "decidedBy": "dueDate",
+      "jobId": "J-4",
+      "late": false,
+      "projectedFinish": 1800018000000,
+      "projectedFinishDay": "2027-01-15",
+      "sequence": 3,
+    },
+  ],
+  "operations": [
+    {
+      "conflict": null,
+      "end": "2027-01-05T14:00:00.000Z",
+      "id": "J-1:assemble",
+      "start": "2027-01-04T08:00:00.000Z",
+      "workCenter": "bench",
+    },
+    {
+      "conflict": null,
+      "end": "2027-01-08T11:00:00.000Z",
+      "id": "J-2:assemble",
+      "start": "2027-01-05T14:00:00.000Z",
+      "workCenter": "bench",
+    },
+    {
+      "conflict": null,
+      "end": "2027-01-12T16:00:00.000Z",
+      "id": "J-3:assemble",
+      "start": "2027-01-08T11:00:00.000Z",
+      "workCenter": "bench",
+    },
+    {
+      "conflict": null,
+      "end": "2027-01-15T13:00:00.000Z",
+      "id": "J-4:assemble",
+      "start": "2027-01-13T08:00:00.000Z",
+      "workCenter": "bench",
+    },
+  ],
+}
+`;

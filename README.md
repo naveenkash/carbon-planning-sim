@@ -1,0 +1,89 @@
+# Due Date
+
+A game about planning and scheduling a small bike workshop. You have eight
+weeks. Each week you decide what to release, where to add hours and which job
+to rush, call the day each job will finish, and then watch the week play out.
+
+The game holds no planning rules of its own. MRP suggestions and the shop-floor
+schedule come from [Carbon](https://github.com/crbnos/carbon)'s real planning
+engine, bundled into `engine/`.
+
+## Play
+
+```bash
+pnpm install
+pnpm dev
+```
+
+Add `?seed=42` to the address to play a given run; the same seed always deals
+the same orders and the same luck.
+
+The workshop is a 3D scene. Drag to look around, scroll to zoom, right-drag to
+move. A wall between you and the floor drops out of the way.
+
+- **Planning.** Every change you make is explained in the card at the bottom:
+  what it did to the queue, the due dates and your fees. Undo and Redo (or the
+  arrow keys) step through the week's changes. Click a station's name to choose
+  its hours. Every control says what it does when the pointer rests on it.
+  The Plan panel has a page for each of Carbon's planning screens: Materials
+  (Material Planning), Jobs (Priorities) and People (Resource Planning).
+- **People.** Four people, each trained on two stations. Choose where each one
+  works on each weekday. A station with nobody at it makes nothing. Two people
+  at one station share the labor of each job. The page also shows each
+  station's capacity: its staffed hours and how much of them the released jobs
+  fill.
+- **The week.** While a week plays, a list names each thing as it happens and
+  why, and a panel shows what each station is doing at that instant and who is
+  at it. The timeline is the week's schedule: a lane for each station, a block
+  for each step. Drag it to move back and forth; the arrow keys jump from one
+  event to the next, and space pauses. Playback slows at each event.
+- `H` hides the panels. "How to play" walks through the screen again.
+
+## How a week works
+
+1. **Orders arrive.** Some weeks bring trouble too: a broken machine, a late
+   supplier, a rush order, a person out sick.
+2. **Plan.** MRP's suggestions are the dashed cards. Drag one onto the floor to
+   release it: a Make becomes a job, a Buy becomes a truck. Each ticket says
+   which demand it is for. Move the crew to where the work is. Drop a shift token
+   on a station for more hours. Rush a job to put it ahead of every promise.
+   Expedite a truck. Decline an order you cannot make.
+3. **Call it.** Pick the day you think each job finishes.
+4. **Run.** Carbon's scheduler places every operation and the floor plays it.
+5. **Debrief.** Every charge is listed, with the one rule that shaped the week.
+
+## Layout
+
+| Folder | What it holds |
+| --- | --- |
+| `engine/` | Carbon's planner and scheduler, bundled. `source.json` names the Carbon commit. Do not edit. |
+| `src/game/` | The game's rules: moves, the week step, money. Pure and tested. |
+| `src/floor/` | `playback.ts` says what the floor shows at any instant of a week, `story.ts` tells the week as events, and `Scene.ts` draws it with three.js. |
+| `src/ui/` | The React screen. |
+| `art/` | `factory.py` models the workshop in Blender and exports every model. |
+| `public/models/` | The exported models and `layout.json`. Committed, so a build needs no Blender. |
+| `scripts/` | `sync-engine.mjs`, `balance.ts`. |
+
+## Commands
+
+```bash
+pnpm test          # rules, playback and the engine contract
+pnpm typecheck
+pnpm build
+pnpm balance 500   # play 500 seeded runs with fixed strategies
+pnpm sync-engine ../path/to/carbon   # rebuild engine/ from a Carbon checkout
+blender -b -P art/factory.py   # rebuild every model in public/models
+```
+
+## Keeping in step with Carbon
+
+`pnpm sync-engine` bundles `packages/planning/src/simulator` from a Carbon
+checkout, refuses server-only code, and checks `engine/simulator.d.ts` against
+Carbon's own types. `src/game/engine-contract.test.ts` stores what the engine
+plans and schedules for a fixed shop, so a Carbon change that alters an outcome
+shows up as a failing test. `.github/workflows/sync-engine.yml` does this every
+night and opens a pull request.
+
+## Licence
+
+AGPL-3.0-only, the licence of the Carbon code in `engine/`.
