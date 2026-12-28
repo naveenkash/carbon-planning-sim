@@ -221,7 +221,11 @@ export function explainMove(before: GameState, after: GameState, move: Move): Ex
         .find((planned) => planned.id === move.plannedOrderId);
       const planned = currentPlan(before).items.find((item) => item.plannedOrders.some((entry) => entry.id === move.plannedOrderId));
       // On a ticket "then" is the date printed above it; here the date has to be said.
-      const because = planned && order ? whyOrdered(planned, order).replace(/^By then/, `By ${dayLabel(order.dueDate)}`) : undefined;
+      const stocked = before.scenario.items.find((item) => item.id === order?.itemId);
+      const because =
+        planned && order
+          ? whyOrdered(planned, order, stocked && { onHand: stocked.onHand, made: stocked.replenishment === "Make" }).replace(/^By then/, `By ${dayLabel(order.dueDate)}`)
+          : undefined;
       const job = after.scenario.jobs.find((j) => !before.scenario.jobs.some((old) => old.id === j.id));
       if (job) {
         const placed = now.jobs.get(job.id);
@@ -352,7 +356,7 @@ export function explainMove(before: GameState, after: GameState, move: Move): Ex
         });
         tail();
         return {
-          verb: on ? "Expedited" : "Truck put back",
+          verb: on ? "Sooner delivery" : "Truck put back",
           title: `${po.id}: ${count(po.quantity, itemName(po.itemId))}`,
           lesson: "Bringing a truck in sooner costs a fee, and a supplier does it once. It is cheaper than flying parts in for a job that would run without them.",
           effects,
@@ -415,6 +419,8 @@ export function explainMove(before: GameState, after: GameState, move: Move): Ex
           tone: step.hours < old!.hours ? "good" : "bad"
         });
       }
+      /** The stations the move left with nobody, on at least one of its days. */
+      const emptied = left.filter((id) => days.some((day) => crewAt(after, id, day).length === 0));
       const together = move.stationId !== null && days.some((day) => crewAt(after, move.stationId!, day).length > 1);
       // Where the machine's own cycle is as long as the hands-on work, more hands change nothing.
       const paced = move.stationId !== null && MACHINE_PACED.includes(baseOf(move.stationId));
@@ -438,11 +444,26 @@ export function explainMove(before: GameState, after: GameState, move: Move): Ex
             ? `At the ${STATION_NAME[baseOf(move.stationId!)]} the machine sets the pace, so a second person does not make a job faster. A second machine would: it runs another job at the same time.`
             : together
             ? "Two people at one station work the same job together, so it ends sooner. Setup is not shared, and the station still runs one job at a time."
+            : emptied.length > 0 && move.stationId
+              ? `The ${placeName(emptied[0]!)} they left stands still: a station makes nothing on a day with nobody at it. Move people to the station where jobs are waiting.`
             : left.length > 0 && move.stationId
-              ? `The ${placeName(left[0]!)} they left stands still: a station makes nothing on a day with nobody at it. Move people to the station where jobs are waiting.`
+              ? `The ${placeName(left[0]!)} still has someone at it, so it keeps working. Move people to the station where jobs are waiting.`
             : "A station with nobody at it makes nothing, however long it is open. Carbon gives work only to a station with a trained person at it.",
         effects,
         where: move.stationId ?? left[0] ?? "stock",
+        touched: []
+      };
+    }
+    case "train": {
+      const person = PERSON_NAME[move.personId] ?? move.personId;
+      effects.push({ label: "Ready", text: "Next week", tone: "plain" });
+      tail();
+      return {
+        verb: "Training",
+        title: `${person} is learning the ${STATION_NAME[move.stationId] ?? move.stationId}`,
+        lesson: "A person trained on more stations can go where the work is waiting. Carbon records this as the abilities an employee has.",
+        effects,
+        where: move.stationId,
         touched: []
       };
     }
@@ -539,8 +560,10 @@ export function explainMove(before: GameState, after: GameState, move: Move): Ex
  * the week the order is needed. Demand from other jobs is what makes a part worth buying.
  */
 export function whyOrdered(
-  item: { itemId?: string; rows: { orderDemand: number; forecastDemand: number; dependentDemand: number }[] },
-  order: { week: number }
+  item: { itemId?: string; rows: { orderDemand: number; forecastDemand: number; dependentDemand: number; openSupply?: number }[]; plannedOrders?: { week: number; quantity: number }[] },
+  order: { week: number },
+  /** What is on the shelf now, and whether the item is made here or bought. With it the reason shows its sum. */
+  have?: { onHand: number; made: boolean }
 ): string {
   // Firm demand for something the shop sells is customer orders; for a part it is jobs already released.
   const sold = item.itemId === undefined || (SELLABLE as readonly string[]).includes(item.itemId);
@@ -556,7 +579,16 @@ export function whyOrdered(
   ].filter(Boolean);
   if (reasons.length === 0) return "It keeps enough on the shelf.";
   const text = reasons.length === 1 ? reasons[0]! : `${reasons.slice(0, -1).join(", ")} and ${reasons[reasons.length - 1]}`;
-  return `By then ${text}. What you have and what is on the way do not cover that.`;
+  if (!have) return `By then ${text}. What you have and what is on the way do not cover that.`;
+  // The planner's sum, said out loud: what is needed, less the shelf and what is already coming.
+  const coming = sum((row) => row.openSupply ?? 0);
+  const onHand = Math.round(have.onHand);
+  const gap = customers + parts + forecast - onHand - coming;
+  const earlier = Math.round((item.plannedOrders ?? []).filter((other) => other.week < order.week).reduce((total, other) => total + other.quantity, 0));
+  const count = (n: number) => (n === 0 ? "none" : String(n));
+  const stock = `You have ${count(onHand)} on the shelf and ${count(coming)} ${have.made ? "being made" : "on the way"}`;
+  if (gap <= 0) return `By then ${text}. ${stock}, which leaves too few spare on the shelf.`;
+  return `By then ${text}. ${stock}, so you are ${gap} short${earlier > 0 ? `; earlier tickets cover ${Math.min(earlier, gap)} of that` : ""}.`;
 }
 
 export type StationCapacity = {

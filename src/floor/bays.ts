@@ -25,19 +25,32 @@ const cart = (itemId: string, x: number): Bay => ({
   label: [x, 5.75, 1]
 });
 /** Finished bikes stand side by side, one model for each bike up to the bay's width. */
-const row = (itemId: string, from: number, count: number, y: number, pitch: number, long: number, labelY: number): Bay => {
+const row = (
+  itemId: string,
+  from: number,
+  count: number,
+  y: number,
+  pitch: number,
+  long: number,
+  labelY: number,
+  /** The way the bikes face, and how far their middle is from the point they stand on, towards the back wall. */
+  facing = QUARTER,
+  shift = 0
+): Bay => {
   const to = from + (count - 1) * pitch;
   return {
     itemId,
-    slots: Array.from({ length: count }, (_, i) => [from + i * pitch, y, QUARTER] as [number, number, number]),
-    area: [from - 0.4, y - long / 2 - 0.08, to + 0.4, y + long / 2 + 0.08],
+    slots: Array.from({ length: count }, (_, i) => [from + i * pitch, y, facing] as [number, number, number]),
+    area: [from - 0.4, y + shift - long / 2 - 0.08, to + 0.4, y + shift + long / 2 + 0.08],
     label: [(from + to) / 2, labelY, 1.6]
   };
 };
 
 export const BAYS: Bay[] = [
   row("city-bike", -11.0, 5, 4.25, 0.68, 1.8, 2.99),
-  row("cargo-bike", -7.05, 3, 3.85, 0.7, 2.58, 2.2),
+  // In line with the city bikes: clear of the saw's way in, and of the spot where the forklift sets loads down.
+  // The long bikes stand nose out, so their tails stop short of the part carts behind them.
+  row("cargo-bike", -7.45, 3, 4.25, 0.7, 2.58, 2.2, -QUARTER, -0.4),
   cart("frame", -10.75),
   cart("cargo-box", -9.65),
   cart("wheel", -8.55),

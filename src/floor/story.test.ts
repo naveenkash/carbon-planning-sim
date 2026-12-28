@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { advanceWeek, applyMove, currentPlan, newGame } from "../game/game.ts";
 import type { GameState } from "../game/types.ts";
 import { playRange } from "./playback.ts";
-import { stationLoads, stationsAt, timeAxis, weekStory } from "./story.ts";
+import { stationLoads, stationsAt, timeAxis, weekStory, workedShare } from "./story.ts";
 
 /** Plays a busy week: releases everything, books overtime, rushes a job, expedites a truck. */
 function busyWeek(state: GameState): GameState {
@@ -85,6 +85,54 @@ describe("weekStory", () => {
     const report = reports(7, busyWeek).find((r) => r.received.length > 0)!;
     const truck = weekStory(report, (id) => `<${id}>`).find((beat) => beat.title.startsWith("Truck in"))!;
     expect(truck.title).toContain(`<${report.received[0]!.itemId}>`);
+  });
+});
+
+describe("moves made with the clock stopped", () => {
+  const week = reports(7, busyWeek)[0]!;
+  const noon = week.start + 2 * 24 * 3_600_000 + 12 * 3_600_000;
+
+  it("tells a paid move at the time it was made, and a planned one as the week opens", () => {
+    const charged = { ...week, charges: [...week.charges, { label: "Saturday shift, Welder", amount: -120 }, { label: "Sooner delivery of PO-9", amount: -140 }] };
+    const planned = weekStory(charged);
+    expect(planned.find((beat) => beat.title === "Saturday shift booked at the Welder")!.at).toBe(week.start);
+    const stopped = weekStory(charged, undefined, [{ at: noon, charge: "Saturday shift, Welder" }]);
+    expect(stopped.find((beat) => beat.title === "Saturday shift booked at the Welder")!.at).toBe(noon);
+    // the other paid move was planned on Monday, so it stays where it was
+    expect(stopped.find((beat) => beat.title === "PO-9 comes sooner")!.at).toBe(week.start);
+  });
+
+  it("gives a move that costs nothing a line of its own", () => {
+    const told = weekStory(week, undefined, [{ at: noon, title: "Bruno is sent to the Saw", where: "saw" }]);
+    expect(told.find((beat) => beat.title === "Bruno is sent to the Saw")).toMatchObject({ at: noon, where: "saw", detail: "Your move, with the clock stopped." });
+    expect(weekStory(week).some((beat) => beat.title.includes("is sent"))).toBe(false);
+  });
+});
+
+describe("workedShare", () => {
+  const H = 3_600_000;
+  // open 08:00 to 16:00 on two days running
+  const open = [
+    { start: 8 * H, end: 16 * H },
+    { start: 32 * H, end: 40 * H }
+  ];
+
+  it("counts a step that runs over a night in open hours, not hours on the clock", () => {
+    // 9 hours of work from 08:00: 8 today, 1 tomorrow
+    expect(workedShare(open, 8 * H, 33 * H, 12 * H)).toBeCloseTo(4 / 9);
+    expect(workedShare(open, 8 * H, 33 * H, 16 * H)).toBeCloseTo(8 / 9);
+  });
+
+  it("stands still through the night", () => {
+    expect(workedShare(open, 8 * H, 33 * H, 24 * H)).toBe(workedShare(open, 8 * H, 33 * H, 16 * H));
+    expect(workedShare(open, 8 * H, 33 * H, 32 * H)).toBe(workedShare(open, 8 * H, 33 * H, 16 * H));
+  });
+
+  it("is 0 at the start and 1 at the end, and falls back to the clock for a step outside open hours", () => {
+    expect(workedShare(open, 8 * H, 33 * H, 8 * H)).toBe(0);
+    expect(workedShare(open, 8 * H, 33 * H, 33 * H)).toBe(1);
+    expect(workedShare(open, 17 * H, 19 * H, 18 * H)).toBeCloseTo(0.5);
+    expect(workedShare(open, 17 * H, 17 * H, 17 * H)).toBe(0);
   });
 });
 

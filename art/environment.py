@@ -813,8 +813,11 @@ WALLS = (-13.0, -10.0, 13.0, 10.0)
 ROAD_W = (-60.1, -7.5, -13.1, -1.5)
 ROAD_N = (6.5, 9.1, 12.5, 60.1)
 PARKING = (14.0, -7.5, 28.0, 3.5)
-COVERS = [(-14.6, -10.6, 14.6, 10.6), ROAD_W, ROAD_N, PARKING]
-KEEP = [PLOT, (-60.1, -8.0, -13.1, -1.0), (6.0, 9.1, 13.0, 60.1), PARKING]  # nothing may stand here
+# the turning bay off each road by its door, with its kerb (TURNING_BAYS in art/factory.py)
+BAY_W = (-20.9, -1.5, -15.7, 2.75)
+BAY_N = (12.5, 11.75, 16.75, 17.25)
+COVERS = [(-14.6, -10.6, 14.6, 10.6), ROAD_W, ROAD_N, PARKING, BAY_W, BAY_N]
+KEEP = [PLOT, (-60.1, -8.0, -13.1, -1.0), (6.0, 9.1, 13.0, 60.1), PARKING, BAY_W, BAY_N]  # nothing may stand here
 
 FLAT = []  # rectangles the land is level over: roads, yards, building pads
 CARVE = []  # (points, width, depth): ditches (depth > 0) and banks (depth < 0)
@@ -7470,7 +7473,8 @@ def zebra():
 def near_ground():
     """Paving, paths, the pond and all the small things within a short walk of the workshop."""
     # footways each side of the workshop's west road; the south one widens for trees in grates
-    footway((-56.7, -1.27), (-16.6, -1.27), 1, 1.77, kerb=False, drops=[(33.5, 2.4)], seed=1)
+    # the north one stops at the crossing: past it is the turning bay
+    footway((-56.7, -1.27), (-20.9, -1.27), 1, 1.77, kerb=False, drops=[(33.5, 2.4)], seed=1)
     footway((-56.7, -7.73), (-20.5, -7.73), -1, 3.0, kerb=False, drops=[(33.5, 2.4)], seed=2)
     footway((-20.5, -7.73), (-16.4, -7.73), -1, 1.77, kerb=False, seed=3)
     kerb_run((-56.7, -7.52), (-46.6, -7.52), -1, base=0.0, width=0.21)
@@ -7504,7 +7508,7 @@ def near_ground():
     ribbon([(4.3, 21.0), (-3.0, 21.6), (-10.5, 19.4), (-16.5, 16.6), (-27.0, 14.6), (-34.0, 9.2), (-38.3, 4.0), (-39.2, 2.7)], 1.6, hoggin, seed=1)
     ribbon([(-10.5, 19.4), (-13.5, 23.0), (-14.5, 27.0), (-13.0, 31.5), (-18.0, 34.0)], 1.2, hoggin, seed=2)
     ribbon([(4.3, 13.0), (0.0, 16.5), (-4.5, 20.5)], 0.6, DIRT, soft=0.7, seed=3, vary=0.15)
-    ribbon([(-19.5, 9.0), (-21.5, 2.5), (-20.5, 0.6)], 1.1, hoggin, seed=4)
+    ribbon([(-19.5, 9.0), (-21.6, 3.4), (-21.6, 0.6)], 1.1, hoggin, seed=4)
     ribbon([(-16.6, -14.2), (-19.0, -18.5), (-24.0, -22.0)], 0.55, DIRT, soft=0.7, seed=5, vary=0.15)
     rim = pond_water()
     tufts((-34, 17, -14, 31), 45, seed=1, h=(1.0, 1.9), base=(0.08, 0.16, 0.05), tip=(0.22, 0.32, 0.10), heads=(0.30, 0.20, 0.10), spread=0.3,
@@ -7524,7 +7528,7 @@ def near_ground():
     blot(-15.0, 28.8, 2.2, tint(DIRT, 1.1), seed=2, strength=0.6)
     bike_shelter(-19.6, 5.6, -PI / 2)
     blot(-19.6, 5.6, 3.0, tint(GRAVEL, 0.78), seed=3)
-    blot(-15.6, 1.2, 1.8, tint(GRAVEL, 0.78), seed=4)  # under the workshop's pallets
+    blot(-14.6, 1.2, 0.95, tint(GRAVEL, 0.78), seed=4)  # under the workshop's pallets
     blot(-2.0, -11.9, 3.0, tint(DIRT, 1.15), seed=5, strength=0.5)  # trodden round the bike stands and bench
     blot(2.0, -11.8, 1.6, tint(DIRT, 1.15), seed=6, strength=0.5)
     # the lawn to the south: beds, a clipped hedge, the swale, the bund
@@ -7591,7 +7595,7 @@ def near_ground():
     kerb_leaves((-17, -1.58), (-56, -1.58), 150, seed=2)
     kerb_leaves((6.58, 12), (6.58, 56), 150, seed=3)
     kerb_leaves((12.42, 56), (12.42, 12), 150, seed=4)
-    for i, (x, y, r) in enumerate([(-17.0, 12.5, 0.8), (-18.3, 10.6, 0.6), (-16.2, -13.4, 0.6), (16.5, 5.2, 0.7), (18.4, 5.6, 0.55), (28.8, 5.0, 0.8), (16.3, 12.8, 0.7),
+    for i, (x, y, r) in enumerate([(-17.0, 12.5, 0.8), (-18.3, 10.6, 0.6), (-16.2, -13.4, 0.6), (16.5, 5.2, 0.7), (18.4, 5.6, 0.55), (28.8, 5.0, 0.8), (18.6, 11.6, 0.7),
                                    (-20.9, 4.2, 0.7), (-36.2, 4.3, 0.8), (-43.8, 4.0, 0.9), (-35.0, 12.5, 1.1), (-45.2, 15.5, 1.0), (-29.0, 35.5, 1.2), (-20.5, 33.5, 0.9),
                                    (3.0, 35.0, 0.9), (2.6, 38.2, 1.1), (-25.5, -15.6, 0.8), (-30.0, -13.5, 1.0), (-36.5, -15.0, 0.9), (24.5, -16.2, 0.9), (27.5, -14.9, 0.7),
                                    (31.5, 12.0, 1.0), (35.0, 13.4, 0.8), (-55.5, 5.0, 1.0), (-52.5, -13.5, 1.1)]):
@@ -7640,7 +7644,7 @@ def near_ground():
     manhole(-44.0, -9.3, base=0.125, round_=False)
     manhole(5.2, 40.0, base=0.125, round_=False)
     manhole(5.0, -13.2, base=0.05, round_=False)
-    hydrant(-18.0, 1.6)
+    hydrant(-18.3, 3.6)
     hydrant(5.0, 58.3)
     hydrant(15.6, -9.4)
     cabinet(-58.2, -11.3, 0.0)

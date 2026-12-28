@@ -4671,6 +4671,11 @@ SPARE_BAY = (9.5, -4.8)
 DOCK = (-10.4, -4.5)
 
 
+# Where a truck turns round before it backs in to a door: (x0, y0, x1, y1) off the west road, then off the
+# north road. art/environment.py keeps the same two clear, and src/floor/playback.ts turns the truck in them.
+TURNING_BAYS = ((-20.75, -1.5, -15.85, 2.6), (12.5, 11.9, 16.6, 17.1))
+
+
 def floor_and_walls():
     group("floor")
     white = mat("white", 0.7)
@@ -4682,19 +4687,39 @@ def floor_and_walls():
     box((47, 6, 0.05), (-36.6, -4.5, -0.03), asphalt, bevel=0)
     box((6, 51, 0.05), (9.5, 34.6, -0.03), asphalt, bevel=0)
     box((14, 11, 0.05), (21, -2, -0.03), asphalt, bevel=0)
+    # a turning bay off each road, by its door: a truck drives up, swings into it, and backs in to the door
+    for x0, y0, x1, y1 in TURNING_BAYS:
+        box((x1 - x0, y1 - y0, 0.05), ((x0 + x1) / 2, (y0 + y1) / 2, -0.03), asphalt, bevel=0)
     # lane lines 100 mm wide in 2 m dashes, edge lines along the kerbs
     for i in range(11):
         box((2.0, 0.1, 0.01), (-17 - i * 4, -4.5, 0.0), white, bevel=0)
         box((0.1, 2.0, 0.01), (9.5, 13 + i * 4, 0.0), white, bevel=0)
-    for ky in (-7.3, -1.7):
-        box((33, 0.1, 0.01), (-30.0, ky, 0.0), white, bevel=0)
-    for kx in (6.7, 12.3):
-        box((0.1, 35, 0.01), (kx, 27.0, 0.0), white, bevel=0)
-    # kerbs: 150 mm wide, 125 mm upstand
-    for ky in (-7.6, -1.4):
-        box((33, 0.15, 0.16), (-30.0, ky, 0.045), conc, bevel=0.02)
-    for kx in (6.4, 12.6):
-        box((0.15, 35, 0.16), (kx, 27.0, 0.045), conc, bevel=0.02)
+    # Edge lines and kerbs (150 mm wide, 125 mm upstand) run the length of each road, stop for a turning
+    # bay's mouth, and go round the bay.
+    (wx0, wy0, wx1, wy1), (nx0, ny0, nx1, ny1) = TURNING_BAYS
+
+    def edge(a, b, at, along_x, line):
+        size = (0.1, 0.01) if line else (0.15, 0.16)
+        z = 0.0 if line else 0.045
+        if along_x:
+            box((b - a, size[0], size[1]), ((a + b) / 2, at, z), white if line else conc, bevel=0 if line else 0.02)
+        else:
+            box((size[0], b - a, size[1]), (at, (a + b) / 2, z), white if line else conc, bevel=0 if line else 0.02)
+
+    for line, inset in ((True, 0.2), (False, -0.1)):
+        edge(-46.5, -13.5, -7.5 + inset, True, line)
+        edge(-46.5, wx0, -1.5 - inset, True, line)
+        edge(wx1, -13.5, -1.5 - inset, True, line)
+        edge(9.5, 44.5, 6.5 + inset, False, line)
+        edge(9.5, ny0, 12.5 - inset, False, line)
+        edge(ny1, 44.5, 12.5 - inset, False, line)
+    # the kerb round each bay
+    edge(wy0, wy1 + 0.15, wx0 - 0.075, False, False)
+    edge(wy0, wy1 + 0.15, wx1 + 0.075, False, False)
+    edge(wx0, wx1, wy1 + 0.075, True, False)
+    edge(nx0, nx1 + 0.15, ny0 - 0.075, True, False)
+    edge(nx0, nx1 + 0.15, ny1 + 0.075, True, False)
+    edge(ny0, ny1, nx1 + 0.075, False, False)
     # the car park: 2.7 m bays with 100 mm lines, wheel stops, three cars
     for i in range(5):
         box((0.1, 4.8, 0.01), (15.6 + i * 2.7, -4.6, 0.0), white, bevel=0)
@@ -4787,8 +4812,8 @@ def floor_and_walls():
              [(cx - 0.04, y0, 0.025), (cx + 0.04, y0, 0.025), (cx + 0.04, 8.98, 0.025), (cx - 0.04, 8.98, 0.025)], yellow)
         for k in range(4):
             box((0.085, 0.1, 0.002), (cx, y0 + 0.3 + k * 0.5, 0.0255), mat("dark", 0.6), bevel=0)
-    # two pedestal fans (750 mm), a broom and dustpan by the shadow board, a wrapped pallet of consumables
-    for fx, fy, frz in ((-8.3, 1.25, 0.35), (9.55, -8.8, 1.9)):
+    # a pedestal fan (750 mm), a broom and dustpan by the shadow board, a wrapped pallet of consumables
+    for fx, fy, frz in ((9.55, -8.8, 1.9),):
         with place((fx, fy, 0), frz):
             cyl(0.3, 0.03, (0, 0, 0.015), DARK(), verts=14, bevel=0.008)
             cyl(0.025, 1.25, (0, 0, 0.65), DARK(), verts=8)
@@ -4812,7 +4837,8 @@ def floor_and_walls():
     box((0.28, 0.02, 0.07), (4.75, -8.91, 0.045), mat("blue", 0.5), bevel=0.004)
     tube((4.75, -8.92, 0.07), (4.75, -8.98, 0.75), 0.011, mat("blue", 0.5), verts=5)
     # a free-standing fire point: a red board on feet with a powder and a CO2 extinguisher, a bell and the call point
-    with place((6.95, 2.9, 0)):
+    # it stands clear of the cart that waits at the welder's way out
+    with place((7.8, 2.9, 0)):
         red = mat("red", 0.45, 0.1)
         box((0.7, 0.025, 1.75), (0, 0.014, 1.2), red, bevel=0.006)
         for s in (-1, 1):
@@ -4933,13 +4959,11 @@ def floor_and_walls():
     rail((-7.12, 7.55), (-7.12, 8.9), yellow, height=0.45, posts=2)
     rail((-12.9, 7.55), (-12.9, 8.9), yellow, height=0.45, posts=2)
     pallet((-11.2, 2.2, 0), "boxes", 10, seed=1)
-    pallet((-9.6, 2.2, 0), "tubes")
-    pallet((-8.0, 2.2, 0), "sheets", 12)
     pallet((11.6, 2.6, 0), "boxes", 12, seed=4)
     pallet((11.6, 1.2, 0), "boxes", 5, seed=2)
     for i in range(4):
-        pallet((-11.2, 3.35, i * 0.146), rz=(i % 2) * 0.04)
-    pallet_truck((-11.0, 0.2, 0), 2.6)
+        pallet((-11.4, 0.75, i * 0.146), rz=(i % 2) * 0.04)
+    pallet_truck((-12.15, -2.35, 0), 1.57)
     # bins, drums on a spill pallet, cones, a plant
     wheelie_bin((-12.45, 0.9, 0), (0.10, 0.36, 0.20), -PI / 2)
     wheelie_bin((-12.45, 1.6, 0), (0.12, 0.25, 0.50), -PI / 2)
@@ -4949,7 +4973,8 @@ def floor_and_walls():
         drum((12.2, -1.4 - i * 0.7, 0.17), c)
     box((0.5, 0.4, 0.6), (12.5, -0.55, 0.3), mat("yellow", 0.5), bevel=0.02)
     text("SPILL KIT", (12.5, -0.755, 0.42), 0.07, mat("dark", 0.6), rot=(PI / 2, 0, 0))
-    for cx, cy in [(-12.2, -6.9), (-6.8, -6.9), (-6.8, -2.1), (7.0, 4.0), (11.72, 3.9)]:
+    # the two by the booth stand against its wall, clear of the lane carts take to its way in
+    for cx, cy in [(-12.2, -6.9), (-6.3, -3.2), (7.0, 4.0), (11.72, 3.9)]:
         cone(cx, cy)
     lathe([(0.2, 0), (0.28, 0.45), (0.3, 0.45), (0.3, 0.5), (0.24, 0.5)], (12.9, -8.75, 0), mat("wall_trim", 0.6), verts=12)
     cyl(0.25, 0.02, (12.9, -8.75, 0.46), mat("wood", 0.95, color=(0.2, 0.14, 0.1)), verts=12)
@@ -5089,61 +5114,63 @@ def floor_and_walls():
             box((0.36, 0.03, 0.14), (0, 0.196, 0.7), mat("dark", 0.8, color=(0.16, 0.25, 0.36)), bevel=0.014, rot=(-0.12, 0, 0))
             box((0.38, 0.02, 0.012), (0, 0.262, 1.065), DARK(), bevel=0)
     # lockers (300 x 500 x 1800 mm on a plinth) with a changing bench, a water cooler
-    for i in range(8):
-        lx = -7.4 + i * 0.305
-        c = ("teal", "teal", "blue", "teal", "blue", "teal", "teal", "blue")[i]
-        box((0.3, 0.5, 1.8), (lx, -8.72, 1.0), mat(c, 0.5, 0.2), bevel=0.006)
-        box((0.26, 0.004, 0.1), (lx, -8.468, 1.72), mat("dark", 0.5), bevel=0)
-        for k in range(3):
-            box((0.2, 0.005, 0.012), (lx, -8.468, 0.3 + k * 0.03), mat("dark", 0.5), bevel=0)
-        box((0.03, 0.02, 0.07), (lx + 0.1, -8.46, 1.05), STEEL(), bevel=0)
-        box((0.05, 0.003, 0.03), (lx, -8.468, 1.55), mat("white", 0.5), bevel=0)
-        # the door's edge gap, two hinges, upper vents, a hasp with a padlock on some, a magnet or sticker block
-        box((0.004, 0.004, 1.72), (lx - 0.142, -8.468, 1.0), mat("dark", 0.6), bevel=0)
-        box((0.004, 0.004, 1.72), (lx + 0.142, -8.468, 1.0), mat("dark", 0.6), bevel=0)
-        for z in (0.45, 1.6):
-            cyl(0.006, 0.06, (lx - 0.146, -8.462, z), ZINC(), verts=5)
-        for k in range(3):
-            box((0.2, 0.005, 0.012), (lx, -8.468, 1.78 + k * 0.03), mat("dark", 0.5), bevel=0)
-        box((0.02, 0.012, 0.03), (lx + 0.13, -8.46, 1.05), ZINC(), bevel=0)
-        if i % 3 != 1:
-            box((0.03, 0.014, 0.026), (lx + 0.118, -8.452, 0.99), mat(("yellow", "dark", "red")[i % 3], 0.4, 0.5), bevel=0.004)
-            torus(0.011, 0.0025, (lx + 0.118, -8.452, 1.012), ZINC(), rot=(PI / 2, 0, 0), seg=8, ring=3)
-        if i in (1, 4, 6):
-            box((0.07, 0.003, 0.05), (lx - 0.03, -8.4675, 1.3 + i * 0.02), mat(("yellow", "white", "orange")[i % 3], 0.6), bevel=0, rot=(0, (i - 4) * 0.05, 0))
-    box((2.46, 0.5, 0.1), (-6.33, -8.72, 0.05), mat("dark", 0.6), bevel=0)
-    box((2.46, 0.52, 0.03), (-6.33, -8.72, 1.915), mat("dark", 0.6), bevel=0, rot=(0.3, 0, 0))
-    for sy in (-8.12, -7.98, -7.84):
-        box((1.8, 0.12, 0.03), (-6.33, sy, 0.44), mat("wood", 0.6), bevel=0.006)
-    for sx in (-0.75, 0.75):
-        box((0.04, 0.4, 0.42), (-6.33 + sx, -7.98, 0.21), mat("dark", 0.5), bevel=0)
-    # on and round the lockers: a hard hat and a lunch box on top, a jacket on the end hook, boots under the bench
-    dome(0.12, (-6.8, -8.72, 1.95), mat("white", 0.5, color=(0.74, 0.74, 0.72)), seg=14, rings=5, scale=(1.05, 0.95, 0.85))
-    cyl(0.135, 0.008, (-6.8, -8.72, 1.95), mat("white", 0.5, color=(0.74, 0.74, 0.72)), verts=14)
-    box((0.24, 0.16, 0.1), (-5.6, -8.7, 1.98), mat("blue", 0.6), bevel=0.02)
-    box((0.1, 0.02, 0.012), (-5.6, -8.7, 2.04), mat("white", 0.6), bevel=0.004)
-    # a hi-vis jacket hanging flat on a coat hook on the end locker: collar round the hook, sloping shoulders,
-    # the body down to a hem, two sleeves hanging with cuffs, a zip, two reflective bands round body and sleeves
-    cyl(0.006, 0.06, (-5.15, -8.6, 1.62), ZINC(), rot=(0, PI / 2, 0), verts=5)
-    sphere(0.012, (-5.12, -8.6, 1.625), ZINC(), seg=6, rings=3)
-    hv = mat("orange", 0.8, color=(0.95, 0.42, 0.05))
-    refl = mat("white", 0.35, 0, 0.25, color=(0.72, 0.74, 0.75))
-    jx = -5.145
-    prism_yz([(-8.85, 0.86), (-8.35, 0.86), (-8.36, 1.46), (-8.52, 1.56), (-8.68, 1.56), (-8.84, 1.46)], 0.045, jx, hv)
-    prism_yz([(-8.66, 1.55), (-8.54, 1.55), (-8.555, 1.63), (-8.645, 1.63)], 0.06, jx, hv)
-    box((0.006, 0.012, 0.68), (jx + 0.025, -8.6, 1.2), mat("dark", 0.6), bevel=0)
-    for s in (-1, 1):
-        prism_yz([(-8.6 + s * 0.235, 1.47), (-8.6 + s * 0.32, 1.44), (-8.6 + s * 0.37, 0.92), (-8.6 + s * 0.275, 0.9)] [::s], 0.05, jx - 0.002, hv)
-        prism_yz([(-8.6 + s * 0.374, 0.92), (-8.6 + s * 0.272, 0.9), (-8.6 + s * 0.274, 0.86), (-8.6 + s * 0.372, 0.88)] [::-s], 0.052, jx - 0.002, mat("dark", 0.7, color=(0.1, 0.12, 0.2)))
-        for z in (1.02, 1.14):
-            box((0.054, 0.098, 0.04), (jx, -8.6 + s * 0.318 + (1.14 - z) * s * 0.09, z), refl, bevel=0, rot=(-s * 0.09, 0, 0))
-    for z in (1.0, 1.14):
-        box((0.049, 0.5, 0.045), (jx, -8.6, z), refl, bevel=0)
-    for s in (-1, 1):
-        box((0.049, 0.04, 0.3), (jx, -8.6 + s * 0.13, 1.33), refl, bevel=0)
-    for k, bx in enumerate((-6.9,)):
-        with place((bx, -7.98, 0), PI / 2 + k * 0.15):
-            _boot(mat("dark", 0.7, color=(0.16, 0.12, 0.09)), DARK())
+    # They stand clear of the corner where carts turn in to the paint booth.
+    with place((1.6, 0, 0)):
+        for i in range(8):
+            lx = -7.4 + i * 0.305
+            c = ("teal", "teal", "blue", "teal", "blue", "teal", "teal", "blue")[i]
+            box((0.3, 0.5, 1.8), (lx, -8.72, 1.0), mat(c, 0.5, 0.2), bevel=0.006)
+            box((0.26, 0.004, 0.1), (lx, -8.468, 1.72), mat("dark", 0.5), bevel=0)
+            for k in range(3):
+                box((0.2, 0.005, 0.012), (lx, -8.468, 0.3 + k * 0.03), mat("dark", 0.5), bevel=0)
+            box((0.03, 0.02, 0.07), (lx + 0.1, -8.46, 1.05), STEEL(), bevel=0)
+            box((0.05, 0.003, 0.03), (lx, -8.468, 1.55), mat("white", 0.5), bevel=0)
+            # the door's edge gap, two hinges, upper vents, a hasp with a padlock on some, a magnet or sticker block
+            box((0.004, 0.004, 1.72), (lx - 0.142, -8.468, 1.0), mat("dark", 0.6), bevel=0)
+            box((0.004, 0.004, 1.72), (lx + 0.142, -8.468, 1.0), mat("dark", 0.6), bevel=0)
+            for z in (0.45, 1.6):
+                cyl(0.006, 0.06, (lx - 0.146, -8.462, z), ZINC(), verts=5)
+            for k in range(3):
+                box((0.2, 0.005, 0.012), (lx, -8.468, 1.78 + k * 0.03), mat("dark", 0.5), bevel=0)
+            box((0.02, 0.012, 0.03), (lx + 0.13, -8.46, 1.05), ZINC(), bevel=0)
+            if i % 3 != 1:
+                box((0.03, 0.014, 0.026), (lx + 0.118, -8.452, 0.99), mat(("yellow", "dark", "red")[i % 3], 0.4, 0.5), bevel=0.004)
+                torus(0.011, 0.0025, (lx + 0.118, -8.452, 1.012), ZINC(), rot=(PI / 2, 0, 0), seg=8, ring=3)
+            if i in (1, 4, 6):
+                box((0.07, 0.003, 0.05), (lx - 0.03, -8.4675, 1.3 + i * 0.02), mat(("yellow", "white", "orange")[i % 3], 0.6), bevel=0, rot=(0, (i - 4) * 0.05, 0))
+        box((2.46, 0.5, 0.1), (-6.33, -8.72, 0.05), mat("dark", 0.6), bevel=0)
+        box((2.46, 0.52, 0.03), (-6.33, -8.72, 1.915), mat("dark", 0.6), bevel=0, rot=(0.3, 0, 0))
+        for sy in (-8.6, -8.46, -8.32):
+            box((1.8, 0.12, 0.03), (1.0, sy, 0.44), mat("wood", 0.6), bevel=0.006)
+        for sx in (-0.75, 0.75):
+            box((0.04, 0.4, 0.42), (1.0 + sx, -8.46, 0.21), mat("dark", 0.5), bevel=0)
+        # on and round the lockers: a hard hat and a lunch box on top, a jacket on the end hook, boots under the bench
+        dome(0.12, (-6.8, -8.72, 1.95), mat("white", 0.5, color=(0.74, 0.74, 0.72)), seg=14, rings=5, scale=(1.05, 0.95, 0.85))
+        cyl(0.135, 0.008, (-6.8, -8.72, 1.95), mat("white", 0.5, color=(0.74, 0.74, 0.72)), verts=14)
+        box((0.24, 0.16, 0.1), (-5.6, -8.7, 1.98), mat("blue", 0.6), bevel=0.02)
+        box((0.1, 0.02, 0.012), (-5.6, -8.7, 2.04), mat("white", 0.6), bevel=0.004)
+        # a hi-vis jacket hanging flat on a coat hook on the end locker: collar round the hook, sloping shoulders,
+        # the body down to a hem, two sleeves hanging with cuffs, a zip, two reflective bands round body and sleeves
+        cyl(0.006, 0.06, (-5.15, -8.6, 1.62), ZINC(), rot=(0, PI / 2, 0), verts=5)
+        sphere(0.012, (-5.12, -8.6, 1.625), ZINC(), seg=6, rings=3)
+        hv = mat("orange", 0.8, color=(0.95, 0.42, 0.05))
+        refl = mat("white", 0.35, 0, 0.25, color=(0.72, 0.74, 0.75))
+        jx = -5.145
+        prism_yz([(-8.85, 0.86), (-8.35, 0.86), (-8.36, 1.46), (-8.52, 1.56), (-8.68, 1.56), (-8.84, 1.46)], 0.045, jx, hv)
+        prism_yz([(-8.66, 1.55), (-8.54, 1.55), (-8.555, 1.63), (-8.645, 1.63)], 0.06, jx, hv)
+        box((0.006, 0.012, 0.68), (jx + 0.025, -8.6, 1.2), mat("dark", 0.6), bevel=0)
+        for s in (-1, 1):
+            prism_yz([(-8.6 + s * 0.235, 1.47), (-8.6 + s * 0.32, 1.44), (-8.6 + s * 0.37, 0.92), (-8.6 + s * 0.275, 0.9)] [::s], 0.05, jx - 0.002, hv)
+            prism_yz([(-8.6 + s * 0.374, 0.92), (-8.6 + s * 0.272, 0.9), (-8.6 + s * 0.274, 0.86), (-8.6 + s * 0.372, 0.88)] [::-s], 0.052, jx - 0.002, mat("dark", 0.7, color=(0.1, 0.12, 0.2)))
+            for z in (1.02, 1.14):
+                box((0.054, 0.098, 0.04), (jx, -8.6 + s * 0.318 + (1.14 - z) * s * 0.09, z), refl, bevel=0, rot=(-s * 0.09, 0, 0))
+        for z in (1.0, 1.14):
+            box((0.049, 0.5, 0.045), (jx, -8.6, z), refl, bevel=0)
+        for s in (-1, 1):
+            box((0.049, 0.04, 0.3), (jx, -8.6 + s * 0.13, 1.33), refl, bevel=0)
+        for k, bx in enumerate((1.6,)):
+            with place((bx, -8.46, 0), PI / 2 + k * 0.15):
+                _boot(mat("dark", 0.7, color=(0.16, 0.12, 0.09)), DARK())
     with place((8.4, -8.75, 0)):
         box((0.32, 0.32, 0.95), (0, 0, 0.475), mat("white", 0.4), bevel=0.02)
         lathe([(0.13, 0.95), (0.135, 1.25), (0.11, 1.33), (0.03, 1.36), (0.03, 1.38)], (0, 0, 0), mat("glass", 0.1, 0, 0.2, color=(0.45, 0.75, 0.95)), verts=12)
@@ -5273,8 +5300,8 @@ def floor_and_walls():
     for i, c in enumerate([(0.10, 0.36, 0.20), (0.12, 0.25, 0.50)]):
         wheelie_bin((-15.2, -9.2 - i * 1.5, 0), c, PI / 2, big=True)
     for i in range(7):
-        pallet((-15.4, 0.4, i * 0.146), rz=(i * 37 % 5 - 2) * 0.02)
-    pallet((-15.4, 2.0, 0), "boxes", 7, seed=5)
+        pallet((-14.5, 0.4, i * 0.146), rz=(i * 37 % 5 - 2) * 0.02)
+    pallet((-14.5, 2.0, 0), "boxes", 7, seed=5)
     with place((2.0, -11.6, 0)):
         for i in range(4):
             box((1.8, 0.09, 0.035), (0, -0.16 + i * 0.105, 0.45), mat("wood", 0.7), bevel=0.006)
@@ -5902,7 +5929,7 @@ def saw(x, y, state):
         with world():
             box((0.004, 0.08, 0.05), data_plate, mat("white", 0.5), bevel=0, rot=(-math.radians(lift), 0, 0))
         beacon((mx + 0.5, 0.52, 1.7), state)
-    return {"in": (x - 2.6, y - 1.9), "out": (x + 2.6, y - 1.9), "work": (x + 0.2, y, 1.0),
+    return {"in": (x - 2.6, y - 2.05), "out": (x + 2.4, y - 2.05), "work": (x + 0.2, y, 1.0),
             "crew": [(x - 1.25, y - 0.8, PI / 2), (x - 0.55, y - 1.0, PI / 2)]}
 
 
@@ -6341,7 +6368,7 @@ def welder(x, y, state):
         cyl(0.008, 0.01, (0.85, -0.412, 0.3), brass, rot=(PI / 2, 0, 0), verts=6)
         for p, w, r_ in (((-0.5, 0.2), 0.2, 0.3), ((0.3, -0.25), 0.14, -0.8), ((-0.1, 0.35), 0.1, 1.2)):
             box((w, 0.01, 0.0008), (p[0], p[1], 0.8508), mat("steel", 0.25, 0.9, color=(0.55, 0.56, 0.58)), bevel=0, rot=(0, 0, r_))
-    return {"in": (x - 2.5, y - 2.0), "out": (x + 2.5, y - 2.0), "work": (x, y, 1.0),
+    return {"in": (x - 1.6, y - 2.15), "out": (x + 2.5, y - 2.15), "work": (x, y, 1.0),
             "crew": [(x - 1.55, y - 0.25, 0.0), (x + 0.3, y - 1.0, PI / 2)]}
 
 
@@ -6690,8 +6717,9 @@ def paint(x, y, state):
             for yy, w in ((-0.9, 0.3), (0.1, 0.2)):
                 box((0.002, w, 0.04), (s * (W - 0.002), yy, 0.1), mat("dark", 0.8, color=(0.45, 0.46, 0.47)), bevel=0)
         beacon((1.45, 1.2, H + 0.04), state)
-    return {"in": (x - 2.6, y - 2.2), "out": (x + 2.6, y - 2.2), "work": (x, y + 0.2, 1.5),
-            "crew": [(x - 0.12, y - 2.3, PI / 2), (x - 0.9, y - 0.6, 1.75)]}
+    # The cart lane runs clear of the cabinets in front of the booth and of the person standing at them.
+    return {"in": (x - 3.1, y - 2.6), "out": (x + 2.6, y - 2.6), "work": (x, y + 0.2, 1.5),
+            "crew": [(x - 2.24, y - 1.8, 0.0), (x - 0.9, y - 0.6, 1.75)]}
 
 
 def tool_wall():
@@ -7080,7 +7108,8 @@ def bench(x, y, state):
         beacon((bx + 1.47, 1.4, 2.15), state)
         if state == "running":
             worker(-0.1, -0.98, PI / 2, "orange", pose="bike", look=5)
-    return {"in": (x - 2.8, y - 1.9), "out": (x + 2.8, y - 1.9), "work": (x - 0.1, y - 0.35, 1.2),
+    # Work comes in from the open floor on the east and leaves to the west: its waiting line has room there.
+    return {"in": (x + 3.0, y - 2.1), "out": (x - 2.75, y - 2.1), "work": (x - 0.1, y - 0.35, 1.2),
             "crew": [(x - 1.3, y + 0.25, PI / 2), (x + 0.55, y + 0.27, PI / 2)]}
 
 
@@ -7200,9 +7229,13 @@ STATIONS = {
 # Named spots the game moves things between, in floor metres. A gate is where
 # a van comes into view, out on the road.
 SPOTS = {
-    "dock": DOCK,
+    # a truck stands in the doorway with its tail inside; what it brings is set down behind it
+    "dock": (-12.5, -4.5),
+    "dock_load": (-8.53, -4.5),
     "dock_gate": (-34.0, -4.5),
-    "stock": (-6.95, 3.4),
+    # by the shelves: where the forklift sets down what goes on them, and where it sets out what comes off
+    "stock": (-6.95, 1.25),
+    "stock_out": (-8.75, 1.25),
     "ship": (9.5, 5.6),
     "ship_gate": (9.5, 32.0),
     # The middle of the fifth bay, kept clear for a second machine of any sort.

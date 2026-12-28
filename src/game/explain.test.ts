@@ -2,7 +2,7 @@
 import { busyShop } from "./busy-shop.ts";
 import { describe, expect, it } from "vitest";
 import { addDays } from "./dates.ts";
-import { OVERTIME_FEE, RUSH_FEE } from "./economy.ts";
+import { OVERTIME_FEE, RUSH_FEE, TRAINING_FEE } from "./economy.ts";
 import { explainMove, stationCapacity, whyOrdered } from "./explain.ts";
 import { advanceWeek, applyMove, currentPlan, newGame, releaseAllDue } from "./game.ts";
 import type { GameState, Move } from "./types.ts";
@@ -36,7 +36,7 @@ describe("explainMove", () => {
     const job = after.scenario.jobs.at(-1)!;
     expect(said.verb).toBe("Started");
     // The demand that made MRP suggest it is told with the move, so cause and effect sit together.
-    expect(said.because).toMatch(/What you have and what is on the way do not cover that\.$|keeps enough on the shelf/);
+    expect(said.because).toMatch(/You have .+ on the shelf and .+ being made, (so you are \d+ short|which leaves too few spare)|keeps enough on the shelf/);
     expect(said.touched).toEqual([job.id]);
     expect(STATIONS as readonly string[]).toContain(said.where);
     expect(text(said, "Place in line")).toContain(`of ${after.scenario.jobs.length} job`);
@@ -181,6 +181,19 @@ describe("whyOrdered", () => {
     }
   });
 
+  it("shows its sum when it knows the shelf: needed, less what is here and coming", () => {
+    const rows = [{ orderDemand: 12, forecastDemand: 0, dependentDemand: 0, openSupply: 0 }];
+    expect(whyOrdered({ itemId: "city-bike", rows }, { week: 0 }, { onHand: 4, made: true })).toBe(
+      "By then customers ordered 12. You have 4 on the shelf and none being made, so you are 8 short."
+    );
+    const coming = [{ orderDemand: 0, forecastDemand: 0, dependentDemand: 20, openSupply: 6 }];
+    expect(whyOrdered({ itemId: "tube", rows: coming, plannedOrders: [{ week: -1, quantity: 4 }] }, { week: 0 }, { onHand: 0, made: false })).toBe(
+      "By then jobs still to start need 20 as parts. You have none on the shelf and 6 on the way, so you are 14 short; earlier tickets cover 4 of that."
+    );
+    // Nothing short by the sum: the order keeps the spare stock up.
+    expect(whyOrdered({ itemId: "tube", rows: coming }, { week: 0 }, { onHand: 30, made: false })).toContain("too few spare");
+  });
+
   it("counts demand only up to the week the order is needed", () => {
     const rows = [
       { orderDemand: 2, forecastDemand: 0, dependentDemand: 0 },
@@ -308,5 +321,42 @@ describe("crew changes and capacity", () => {
     expect(bench.hours).toBe(0);
     expect(bench.booked).toBe(0);
     expect(bench.later).toBeGreaterThan(staffedBench.later);
+  });
+});
+
+describe("training", () => {
+  it("says who is learning what, when they are ready and what it costs", () => {
+    const { after, said } = told(releaseAllDue(newGame(7)), { type: "train", personId: "chen", stationId: "bench" });
+    expect(said.verb).toBe("Training");
+    expect(said.title).toBe("Chen is learning the Assembly Bench");
+    expect(text(said, "Ready")).toBe("Next week");
+    expect(TRAINING_FEE).toBe(250);
+    expect(change(said, "Extra costs this week")).toBe("$0 → −$250");
+    expect(said.where).toBe("bench");
+    expect(said.lesson).toContain("where the work is waiting");
+    expect(said.lesson).toContain("abilities an employee has");
+    // Training moves no job this week: nobody has changed station yet.
+    expect(said.effects.map((effect) => effect.label)).toEqual(["Ready", "Extra costs this week"]);
+    const second = told(after, { type: "train", personId: "asha", stationId: "welder" }).said;
+    expect(change(second, "Extra costs this week")).toBe("−$250 → −$500");
+  });
+
+  it("after the training, moving the person to the new station is told as any crew move", () => {
+    const trained = releaseAllDue(advanceWeek(applyMove(releaseAllDue(newGame(7)), { type: "train", personId: "chen", stationId: "bench" }).state));
+    const { said } = told(trained, { type: "assign", personId: "chen", day: "week", stationId: "bench" });
+    expect(said.title).toBe("Chen works the Assembly Bench all week");
+    expect(text(said, "Paint Booth")).toBe("Nobody there. It makes nothing this week");
+  });
+});
+
+describe("a crew move from a station that keeps someone", () => {
+  it("does not say the station they left stands still, and does when it is left empty", () => {
+    const start = busyShop(7);
+    const two = applyMove(start, { type: "assign", personId: "bruno", day: "week", stationId: "saw" }).state;
+    const back = explainMove(two, applyMove(two, { type: "assign", personId: "bruno", day: "week", stationId: "welder" }).state, { type: "assign", personId: "bruno", day: "week", stationId: "welder" });
+    expect(back.lesson).toContain("still has someone");
+    expect(back.lesson).not.toContain("stands still");
+    const gone = explainMove(start, two, { type: "assign", personId: "bruno", day: "week", stationId: "saw" });
+    expect(gone.lesson).not.toContain("still has someone");
   });
 });

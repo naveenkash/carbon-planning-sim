@@ -4,7 +4,8 @@ import { next, nextInt, pick, type Rng } from "./rng.ts";
 import type { Chaos, GameState, OrderCard } from "./types.ts";
 import { CREW, STATIONS, UNIT_VALUE } from "./world.ts";
 
-const CUSTOMERS = [
+/** Every customer the deck deals orders from. */
+export const CUSTOMERS = [
   "Pedal & Co",
   "Northside Couriers",
   "Greenway Rentals",

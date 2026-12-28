@@ -4,6 +4,7 @@
 // nothing on screen ever jumps.
 import * as THREE from "three";
 import { BAYS, type Bay, type BayStock, LABEL_DEPTH, shownIn } from "./bays.ts";
+import { waitingSpot } from "./queues.ts";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
@@ -20,7 +21,9 @@ const DOOR_HEIGHT = 3.6;
 const WALL_LOW = 0.1;
 /** The view of the warehouse corner: the stock bays in front of the racking. */
 const WAREHOUSE = { position: new THREE.Vector3(-6.9, 16.6, 4.6), target: new THREE.Vector3(-8.3, 0.2, -4.1) };
-const HOME = { position: new THREE.Vector3(21, 21, 25), target: new THREE.Vector3(0, 0.5, 0.5) };
+const HOME = { position: new THREE.Vector3(23.1, 23.1, 27.5), target: new THREE.Vector3(0, 0.5, 0.5) };
+/** How far up the window the picture is moved, as a share of its height. */
+const LIFT_SHARE = 0.075;
 const SKY_DAY = { top: new THREE.Color(0x3f86d8), low: new THREE.Color(0xc4def3) };
 const SKY_NIGHT = { top: new THREE.Color(0x02040b), low: new THREE.Color(0x111b36) };
 const SKY_DUSK = new THREE.Color(0xffa76b);
@@ -54,8 +57,15 @@ type Station = {
   heat: number;
   smoke: number;
   state: StationState;
-  /** People standing by the station, beyond the one its running model shows. */
-  helpers: { node: THREE.Object3D; shown: number }[];
+};
+/** One person of the crew. The same figure stands, walks and is carried, so who is who never changes. */
+type Figure = {
+  name: string;
+  node: THREE.Object3D;
+  shown: number;
+  /** The station they stand at, and which of its spots. Null while they are off the floor. */
+  place: string | null;
+  slot: number;
 };
 type Mover = {
   node: THREE.Object3D;
@@ -66,6 +76,10 @@ type Mover = {
   heading: number;
   size: number;
   fixedHeading: boolean;
+  /** A move from one standing place to another, such as into a waiting spot: where it began, how far through it is (0 to 1), and the seconds it takes. */
+  hop: { from: THREE.Vector3; done: number; seconds: number } | null;
+  /** How far its place moved in the frame before, in metres. */
+  lastStep: number;
 };
 
 /** Floor paint by what a bay needs: safety yellow, then orange and red as on the page. */
@@ -85,8 +99,26 @@ type Pad = {
   tint: THREE.Color;
 };
 
+/** Something the player picked up off the floor. */
+export type Held = { type: "person"; place: string; who: string } | { type: "cart"; jobId: string };
+/** What the pointer is on. */
+export type Under = { type: "station"; place: string } | { type: "cart"; jobId: string } | { type: "person"; place: string; who: string } | { type: "spare" };
+const sameUnder = (a: Under | null, b: Under | null) => JSON.stringify(a) === JSON.stringify(b);
+/** How fast a person walks across the floor, in metres a second. */
+const WALK_PACE = 5.5;
+/** A cart sent to another standing place is rolled there: the jump in metres that counts as being sent, and the pace in metres a second. */
+/** How near a station's middle the pointer must be, on the floor, to mean that station: metres. */
+const STATION_REACH = 2.5;
+const HOP_FROM = 0.6;
+/** How far west and east of the spare bay's middle a second machine's way in and way out may be, in metres. */
+const SECOND_LANE = [-1.7, 2.5] as const;
+const HOP_PACE = 1.9;
+/** How far the pointer goes before a press becomes a carry. */
+const CARRY_AFTER = 5;
+
 /** Set once the player has dragged the view, so the "Drag to look around" hint stays away. */
 const LOOKED_KEY = "due-date:looked";
+const CARRIED_KEY = "due-date:carried";
 
 type Spray = {
   points: THREE.Points;
@@ -140,8 +172,13 @@ export class FloorScene {
   /** The second machine in the spare bay, and any that is on its way out. */
   private second: { base: string; wrap: THREE.Group; grown: number } | null = null;
   private leaving: { base: string; wrap: THREE.Group; grown: number }[] = [];
-  /** The people models a station's helpers are copied from. */
+  /** The people models the crew's figures are copied from. */
   private people: THREE.Object3D[] = [];
+  /** The crew by name, in a fixed order: it decides which model each person gets. */
+  cast: string[] = [];
+  private figures = new Map<string, Figure>();
+  /** True while a figure walks, grows or shrinks. */
+  private walking = false;
   private arc = new THREE.PointLight(0x9fc4ff, 0, 9, 1.6);
   private props: Record<string, THREE.Object3D> = {};
   private movers = new Map<string, Mover>();
@@ -160,6 +197,29 @@ export class FloorScene {
   /** Told which bay the pointer is over, and which one was clicked. */
   onBay: ((itemId: string | null) => void) | null = null;
   onBayClick: ((itemId: string) => void) | null = null;
+  /** True while people and carts can be picked up: between weeks, not while one plays. */
+  hands = false;
+  /** Asked when something is picked up. False leaves it where it is. */
+  onGrab: ((held: Held) => boolean) | null = null;
+  /** Asked what a drop here would do: true it works, false it is refused, null nothing happens here. */
+  onOver: ((held: Held, under: Under | null) => boolean | null) | null = null;
+  /** Told of the drop. True when the move was made. */
+  onDrop: ((held: Held, under: Under | null) => boolean) | null = null;
+  /** Told of a click on something on the floor. */
+  onPick: ((under: Under) => void) | null = null;
+  private press: { under: Under; x: number; y: number } | null = null;
+  private held: {
+    what: Held;
+    /** The figure carried for a person. A cart is its own mover. */
+    node: THREE.Object3D | null;
+    origin: THREE.Vector3;
+    at: THREE.Vector3;
+    under: Under | null;
+    ok: boolean | null;
+  } | null = null;
+  private mark: THREE.Mesh | null = null;
+  private markShown = 0;
+  private over: Under | null = null;
   private clock = 0;
   private sunAt = new THREE.Vector3(22, 28, 9);
   private dome: THREE.ShaderMaterial | null = null;
@@ -237,6 +297,7 @@ export class FloorScene {
     });
     try {
       if (localStorage.getItem(LOOKED_KEY)) host.dataset.moved = "true";
+      if (localStorage.getItem(CARRIED_KEY)) host.dataset.carried = "true";
     } catch {
       // As above.
     }
@@ -410,7 +471,7 @@ export class FloorScene {
         this.scene.add(model);
       }
       const work = place(spot.work[0], spot.work[1], spot.work[2]);
-      this.stations[id] = { variants, spinners, speed: 0, angle: 0, work, heat: 0, smoke: 0, state: "idle", helpers: [] };
+      this.stations[id] = { variants, spinners, speed: 0, angle: 0, work, heat: 0, smoke: 0, state: "idle" };
       this.addSprays(id, work);
     }
 
@@ -437,36 +498,60 @@ export class FloorScene {
       this.pointer = { x: event.offsetX, y: event.offsetY, downAt: this.pointer?.downAt ?? null };
     });
     canvas.addEventListener("pointerleave", () => {
-      this.pointer = null;
+      if (!this.held && !this.press) this.pointer = null;
     });
-    canvas.addEventListener("pointerdown", (event) => {
-      this.pointer = { x: event.offsetX, y: event.offsetY, downAt: [event.offsetX, event.offsetY] };
+    // Before the camera's own handler, so a press on a person or a cart carries it and does not turn the view.
+    canvas.addEventListener(
+      "pointerdown",
+      (event) => {
+        this.pointer = { x: event.offsetX, y: event.offsetY, downAt: [event.offsetX, event.offsetY] };
+        if (event.button !== 0) return;
+        const under = this.under(null);
+        if (!under) return;
+        this.press = { under, x: event.offsetX, y: event.offsetY };
+        if (this.hands && (under.type === "person" || under.type === "cart")) {
+          this.controls.enabled = false;
+          canvas.setPointerCapture(event.pointerId);
+        }
+      },
+      { capture: true }
+    );
+    canvas.addEventListener("pointermove", (event) => {
+      const press = this.press;
+      if (!press || this.held || this.controls.enabled) return;
+      if (Math.hypot(event.offsetX - press.x, event.offsetY - press.y) < CARRY_AFTER) return;
+      this.lift(press.under);
     });
-    canvas.addEventListener("pointerup", (event) => {
+    const release = (event: PointerEvent) => {
       const from = this.pointer?.downAt;
       this.pointer = { x: event.offsetX, y: event.offsetY, downAt: null };
-      // A drag turns the camera; only a press that stayed put is a click on a bay.
-      if (from && Math.hypot(event.offsetX - from[0], event.offsetY - from[1]) < 5 && this.hovered) this.onBayClick?.(this.hovered);
-    });
-
-    // Two people can stand by each station, on the side the carts come to, facing the machine.
-    if (this.props.worker) {
-      const people = [this.props.worker, ...CREW_LOOKS.map((name) => models[name]).filter((model) => model !== undefined)];
-      this.people = people;
-      let next = 0;
-      for (const [id, spot] of Object.entries(this.layout.stations)) {
-        for (const [x, y, facing] of spot.crew ?? []) {
-          // Each spot gets the next person in turn, so two at one station never match.
-          const node = people[next++ % people.length]!.clone(true);
-          node.position.copy(place(x, y));
-          node.rotation.y = facing;
-          node.scale.setScalar(0.001);
-          node.visible = false;
-          this.scene.add(node);
-          this.stations[id]!.helpers.push({ node, shown: 0 });
-        }
+      const press = this.press;
+      this.press = null;
+      this.controls.enabled = true;
+      if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
+      if (this.held) {
+        this.putDown();
+        return;
       }
-    }
+      const still = from && Math.hypot(event.offsetX - from[0], event.offsetY - from[1]) < CARRY_AFTER;
+      if (!still) return;
+      // A drag turns the camera; only a press that stayed put is a click.
+      if (this.hovered) this.onBayClick?.(this.hovered);
+      else if (press) this.onPick?.(press.under);
+    };
+    canvas.addEventListener("pointerup", release);
+    canvas.addEventListener("pointercancel", release);
+    this.mark = new THREE.Mesh(
+      new THREE.RingGeometry(0.8, 1, 72),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, fog: false })
+    );
+    this.mark.rotation.x = -Math.PI / 2;
+    this.mark.renderOrder = 6;
+    this.mark.visible = false;
+    this.scene.add(this.mark);
+
+    // The crew stand by their stations, on the side the carts come to, facing the machine.
+    if (this.props.worker) this.people = [this.props.worker, ...CREW_LOOKS.map((name) => models[name]).filter((model) => model !== undefined)];
 
     const forklift = this.props.forklift;
     if (forklift) {
@@ -535,7 +620,6 @@ export class FloorScene {
       const id = `${this.second.base}-2`;
       for (const entry of this.sprays.filter((spray) => spray.station === id)) this.scene.remove(entry.spray.points);
       this.sprays = this.sprays.filter((spray) => spray.station !== id);
-      for (const helper of this.stations[id]?.helpers ?? []) this.scene.remove(helper.node);
       delete this.stations[id];
       delete this.layout.stations[id];
       this.leaving.push(this.second);
@@ -547,10 +631,12 @@ export class FloorScene {
     if (!base || !from || !first || !bay) return;
     const id = `${base}-2`;
     const [dx, dy] = [bay[0] - from.at[0], bay[1] - from.at[1]];
+    // Its lane keeps to the bay's own length, so its carts stay clear of the bench's on one side and the wall on the other.
+    const within = (x: number) => Math.min(bay[0] + SECOND_LANE[1], Math.max(bay[0] + SECOND_LANE[0], x));
     this.layout.stations[id] = {
       at: [bay[0], bay[1]],
-      in: [from.in[0] + dx, from.in[1] + dy],
-      out: [from.out[0] + dx, from.out[1] + dy],
+      in: [within(from.in[0] + dx), from.in[1] + dy],
+      out: [within(from.out[0] + dx), from.out[1] + dy],
       work: [from.work[0] + dx, from.work[1] + dy, from.work[2]],
       crew: (from.crew ?? []).map(([x, y, facing]) => [x + dx, y + dy, facing])
     };
@@ -578,16 +664,7 @@ export class FloorScene {
     this.scene.add(wrap);
     const spot = this.layout.stations[id]!;
     const work = place(spot.work[0], spot.work[1], spot.work[2]);
-    const helpers = (spot.crew ?? []).map(([x, y, facing], index) => {
-      const node = this.people[(index + 1) % Math.max(1, this.people.length)]!.clone(true);
-      node.position.copy(place(x, y));
-      node.rotation.y = facing;
-      node.scale.setScalar(0.001);
-      node.visible = false;
-      this.scene.add(node);
-      return { node, shown: 0 };
-    });
-    this.stations[id] = { variants, spinners, speed: 0, angle: 0, work, heat: 0, smoke: 0, state: "idle", helpers: this.people.length > 0 ? helpers : [] };
+    this.stations[id] = { variants, spinners, speed: 0, angle: 0, work, heat: 0, smoke: 0, state: "idle" };
     this.addSprays(id, work, base);
     this.second = { base, wrap, grown: 0 };
   }
@@ -690,6 +767,10 @@ export class FloorScene {
     this.camera.aspect = width / height;
     // A tall window needs a wider lens to keep the whole floor in view.
     this.camera.fov = width / height < 1.2 ? 44 : 32;
+    // The page's bottom panel covers the lowest part of the window, so the picture sits higher than centre:
+    // the floor's near corner and its spare bay stay in view above the panel.
+    const lift = Math.round(height * LIFT_SHARE);
+    this.camera.setViewOffset(width, height, 0, lift, width, height);
     this.camera.updateProjectionMatrix();
   }
 
@@ -710,7 +791,173 @@ export class FloorScene {
 
   /** True while something moves by itself: the camera in flight, rings spreading, the forklift on its round. */
   get busy(): boolean {
-    return this.flight !== null || this.rings.length > 0 || this.leaving.length > 0 || (this.second !== null && this.second.grown < 0.995);
+    return this.held !== null || this.walking || this.markShown > 0.01 || this.flight !== null || this.rings.length > 0 || this.leaving.length > 0 || (this.second !== null && this.second.grown < 0.995);
+  }
+
+  /** The line from the eye through the pointer. */
+  private aim(): THREE.Ray | null {
+    if (!this.pointer) return null;
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(
+      new THREE.Vector2((this.pointer.x / this.host.clientWidth) * 2 - 1, -(this.pointer.y / this.host.clientHeight) * 2 + 1),
+      this.camera
+    );
+    return ray.ray;
+  }
+
+  /** Where the pointer touches the floor. */
+  private ground(ray: THREE.Ray): THREE.Vector3 | null {
+    return ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3());
+  }
+
+  /**
+   * What the pointer is on. A carried person can only go to a station, and a carried cart only onto
+   * another cart, so those are all that is looked for while one is in hand.
+   */
+  private under(held: Held | null): Under | null {
+    const ray = this.aim();
+    if (!ray) return null;
+    let best: { under: Under; far: number } | null = null;
+    // Of two things close together, the one the pointer is nearest the middle of is meant.
+    const offer = (under: Under, at: THREE.Vector3, reach: number) => {
+      const far = ray.distanceSqToPoint(at) / (reach * reach);
+      if (far > 1) return;
+      if (!best || far < best.far) best = { under, far };
+    };
+    const up = new THREE.Vector3();
+    if (held?.type !== "person") {
+      for (const [key, mover] of this.movers) {
+        if (!key.startsWith("job:") || mover.size < 0.5) continue;
+        const jobId = key.slice(4);
+        if (held?.type === "cart" && held.jobId === jobId) continue;
+        offer({ type: "cart", jobId }, up.copy(mover.node.position).setY(0.55), 0.8);
+      }
+    }
+    if (!held) {
+      for (const figure of this.figures.values()) {
+        if (figure.place && figure.shown > 0.5) offer({ type: "person", place: figure.place, who: figure.name }, up.copy(figure.node.position).setY(0.95), 0.52);
+      }
+    }
+    if (best) return (best as { under: Under }).under;
+    if (held?.type === "cart") return null;
+    const floor = this.ground(ray);
+    if (!floor) return null;
+    let near: { place: string; far: number } | null = null;
+    for (const [place, spot] of Object.entries(this.layout.stations)) {
+      const far = Math.hypot(floor.x - spot.at[0], -floor.z - spot.at[1]);
+      if (far < STATION_REACH && (!near || far < near.far)) near = { place, far };
+    }
+    if (near) return { type: "station", place: (near as { place: string }).place };
+    const spare = this.layout.spots.spare;
+    if (!held && spare && !this.second && Math.hypot(floor.x - spare[0], -floor.z - spare[1]) < 2.1) return { type: "spare" };
+    return null;
+  }
+
+  /** Picks up what was pressed, if the game lets it go. */
+  private lift(under: Under) {
+    if (under.type !== "person" && under.type !== "cart") return;
+    const what: Held = under.type === "person" ? { type: "person", place: under.place, who: under.who } : { type: "cart", jobId: under.jobId };
+    if (!this.onGrab?.(what)) {
+      this.press = null;
+      this.controls.enabled = true;
+      return;
+    }
+    // The hint about picking things up has done its work.
+    this.host.dataset.carried = "true";
+    try {
+      localStorage.setItem(CARRIED_KEY, "1");
+    } catch {
+      // A blocked store only means the hint shows again.
+    }
+    if (what.type === "cart") {
+      const mover = this.movers.get(`job:${what.jobId}`);
+      if (!mover) return;
+      const origin = mover.node.position.clone();
+      this.held = { what, node: null, origin, at: origin.clone(), under: null, ok: null };
+      return;
+    }
+    // The figure itself is carried: nobody is copied, so nobody can be left behind or swapped.
+    const figure = this.figures.get(what.who);
+    if (!figure) return;
+    const origin = figure.node.position.clone().setY(0);
+    this.held = { what, node: figure.node, origin, at: origin.clone(), under: null, ok: null };
+  }
+
+  /** Puts down what is carried, where the pointer is. A person then walks to where the crew plan has them. */
+  private putDown() {
+    const held = this.held;
+    if (!held) return;
+    this.held = null;
+    this.onDrop?.(held.what, held.under);
+  }
+
+  /** Moves what is carried and marks where it would land. */
+  private drawHands(dt: number) {
+    const canvas = this.renderer.domElement;
+    const held = this.held;
+    let markAt: THREE.Vector3 | null = null;
+    let markSize = 1;
+    let markColor = 0xffffff;
+    if (held) {
+      const ray = this.aim();
+      const floor = ray ? this.ground(ray) : null;
+      if (floor) {
+        held.at.x = damp(held.at.x, THREE.MathUtils.clamp(floor.x, -15, 15), 18, dt);
+        held.at.z = damp(held.at.z, THREE.MathUtils.clamp(floor.z, -11, 11), 18, dt);
+      }
+      if (held.node) {
+        held.node.position.set(held.at.x, damp(held.node.position.y, 0.42, 10, dt), held.at.z);
+        held.node.rotation.z = Math.sin(this.clock * 5) * 0.05;
+      }
+      const under = this.under(held.what);
+      if (!sameUnder(under, held.under)) {
+        held.under = under;
+        held.ok = this.onOver?.(held.what, under) ?? null;
+      }
+      if (under && held.ok !== null) {
+        markColor = held.ok ? 0x4ade80 : 0xff6b5e;
+        if (under.type === "station") {
+          const at = this.layout.stations[under.place]?.at;
+          if (at) markAt = place(at[0], at[1], 0.07);
+          markSize = 2.3;
+        } else if (under.type === "cart") {
+          const mover = this.movers.get(`job:${under.jobId}`);
+          if (mover) markAt = mover.goal.clone().setY(0.07);
+          markSize = 1.15;
+        }
+      }
+    } else if (this.hands && !this.press) {
+      // Nothing in hand: a faint ring shows what can be picked up.
+      const under = this.pointer && !this.pointer.downAt ? this.under(null) : null;
+      if (!sameUnder(under, this.over)) this.over = under;
+      if (under?.type === "cart") {
+        const mover = this.movers.get(`job:${under.jobId}`);
+        if (mover) markAt = mover.node.position.clone().setY(0.07);
+        markSize = 1.05;
+      } else if (under?.type === "person") {
+        const figure = this.figures.get(under.who);
+        if (figure) markAt = figure.node.position.clone().setY(0.07);
+        markSize = 0.5;
+      } else if (under?.type === "spare") {
+        const spare = this.layout.spots.spare!;
+        markAt = place(spare[0], spare[1], 0.07);
+        markSize = 1.9;
+      }
+    } else this.over = null;
+    canvas.style.cursor = held ? "grabbing" : this.over?.type === "cart" || this.over?.type === "person" ? "grab" : this.over?.type === "spare" ? "pointer" : "";
+
+    if (this.mark) {
+      const material = this.mark.material as THREE.MeshBasicMaterial;
+      this.markShown = damp(this.markShown, markAt ? 1 : 0, 10, dt);
+      if (markAt) {
+        this.mark.position.copy(markAt);
+        material.color.lerp(new THREE.Color(markColor), 1 - Math.exp(-12 * dt));
+        const size = this.mark.scale.x;
+        this.mark.scale.setScalar(this.markShown < 0.05 ? markSize : damp(size, markSize, 12, dt));
+      }
+      material.opacity = this.markShown * (held ? 0.9 : 0.5) * (0.82 + 0.18 * Math.sin(this.clock * 4));
+      this.mark.visible = this.markShown > 0.01;
+    }
   }
 
   /** Glides the camera back to the view of the whole floor. */
@@ -894,6 +1141,28 @@ export class FloorScene {
     return this.layout.stations[where]?.at ?? this.layout.spots[where] ?? null;
   }
 
+  /** Where a station or spot is on the page, in pixels from the floor's corner. Null when it is out of view. */
+  /** The station drawn at a point of the picture, in the picture's own pixels: the nearest one within reach, as the pointer finds it. */
+  stationAt(x: number, y: number): string | null {
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(new THREE.Vector2((x / this.host.clientWidth) * 2 - 1, -(y / this.host.clientHeight) * 2 + 1), this.camera);
+    const floor = this.ground(ray.ray);
+    if (!floor) return null;
+    let near: { place: string; far: number } | null = null;
+    for (const [id, spot] of Object.entries(this.layout.stations)) {
+      const far = Math.hypot(floor.x - spot.at[0], -floor.z - spot.at[1]);
+      if (far < STATION_REACH && (!near || far < near.far)) near = { place: id, far };
+    }
+    return (near as { place: string } | null)?.place ?? null;
+  }
+
+  screenOf(where: string): { x: number; y: number } | null {
+    const at = this.spotOf(where);
+    if (!at) return null;
+    const point = this.project(place(at[0], at[1], 0.8));
+    return point.shown ? { x: point.x, y: point.y } : null;
+  }
+
   /** Sends rings out across the floor from a station or spot, to show that something happened there. */
   ping(where: string, tone: "good" | "bad" | "plain" = "plain") {
     const at = this.spotOf(where);
@@ -951,11 +1220,13 @@ export class FloorScene {
 
     this.light(frame, dt, snap);
     this.drawStations(frame, dt);
+    this.drawFigures(frame, dt, snap);
     this.drive(frame, dt, snap);
     this.drawMovers(frame, dt, snap);
     this.drawStock(dt);
     this.drawWalls(frame, dt);
     this.drawRings(dt);
+    this.drawHands(dt);
     this.composer.render(dt);
     this.drawOverlay();
   }
@@ -1006,6 +1277,95 @@ export class FloorScene {
     for (const light of this.lampLights) light.intensity = 24 * n;
   }
 
+  /** The spot a person stands on at a station: its marked ones first, then further along the same side. */
+  private standAt(id: string, slot: number): { at: THREE.Vector3; facing: number } | null {
+    const spot = this.layout.stations[id];
+    if (!spot) return null;
+    const marked = spot.crew ?? [];
+    const use = marked[Math.min(slot, marked.length - 1)];
+    if (!use) return { at: place(spot.in[0], spot.in[1]), facing: 0 };
+    const extra = Math.max(0, slot - (marked.length - 1));
+    const along = this.awayFromStation(use[0], use[1]);
+    return { at: place(use[0] + extra * 0.75 * along, use[1] - extra * 0.35), facing: use[2] };
+  }
+
+  /**
+   * Stands each person where the crew plan has them. A person given another station walks there,
+   * and one who goes home or comes in shrinks or grows on the spot.
+   */
+  private drawFigures(frame: Frame, dt: number, snap: boolean) {
+    if (this.people.length === 0) return;
+    const want = new Map<string, { place: string; slot: number }>();
+    for (const [id, station] of Object.entries(this.stations)) {
+      // The running model has its own operator; the others stand by.
+      const names = (frame.who[id] ?? []).slice(station.state === "running" ? 1 : 0);
+      // Whoever already stands here keeps their spot; a newcomer takes the first free one.
+      const taken = new Set<number>();
+      const later: string[] = [];
+      for (const name of names) {
+        const figure = this.figures.get(name);
+        if (figure && figure.place === id && !taken.has(figure.slot) && figure.slot < Math.max(names.length, 2)) {
+          taken.add(figure.slot);
+          want.set(name, { place: id, slot: figure.slot });
+        } else later.push(name);
+      }
+      for (const name of later) {
+        let slot = 0;
+        while (taken.has(slot)) slot++;
+        taken.add(slot);
+        want.set(name, { place: id, slot });
+      }
+    }
+    for (const name of want.keys()) {
+      if (this.figures.has(name)) continue;
+      const look = Math.max(0, this.cast.indexOf(name));
+      const node = this.people[look % this.people.length]!.clone(true);
+      node.scale.setScalar(0.001);
+      node.visible = false;
+      this.scene.add(node);
+      this.figures.set(name, { name, node, shown: 0, place: null, slot: 0 });
+    }
+    this.walking = false;
+    let index = 0;
+    for (const figure of this.figures.values()) {
+      index++;
+      const to = want.get(figure.name) ?? null;
+      const carried = this.held?.node === figure.node;
+      const stand = to ? this.standAt(to.place, to.slot) : null;
+      figure.place = to?.place ?? null;
+      if (to) figure.slot = to.slot;
+      const goal = carried || stand ? 1 : 0;
+      figure.shown = snap ? goal : damp(figure.shown, goal, 6, dt);
+      if (Math.abs(figure.shown - goal) > 0.01) this.walking = true;
+      const node = figure.node;
+      node.visible = figure.shown > 0.01;
+      node.scale.setScalar(Math.max(0.001, figure.shown));
+      if (carried || !stand) continue;
+      const gap = Math.hypot(stand.at.x - node.position.x, stand.at.z - node.position.z);
+      if (snap || figure.shown < 0.05 || gap < 0.02) {
+        // Coming in, or already there: stand on the spot, facing the machine.
+        if (snap || figure.shown < 0.05) {
+          node.position.copy(stand.at);
+          node.rotation.set(0, stand.facing, 0);
+        } else {
+          node.rotation.y = dampAngle(node.rotation.y, stand.facing, 8, dt);
+          node.rotation.z = damp(node.rotation.z, 0, 10, dt);
+          node.position.y = Math.abs(Math.sin(this.clock * 2.2 + index * 1.7)) * 0.02;
+        }
+        continue;
+      }
+      // Walking: a steady pace that eases off over the last steps, turned the way they go.
+      this.walking = true;
+      const step = Math.min(gap, Math.min(WALK_PACE, 0.6 + gap * 4) * dt);
+      node.position.x += ((stand.at.x - node.position.x) / gap) * step;
+      node.position.z += ((stand.at.z - node.position.z) / gap) * step;
+      node.position.y = damp(node.position.y, 0, 9, dt) + Math.abs(Math.sin(this.clock * 9)) * 0.03 * Math.min(1, gap);
+      node.rotation.z = damp(node.rotation.z, 0, 10, dt);
+      const heading = gap > 0.5 ? Math.atan2(-(stand.at.z - node.position.z), stand.at.x - node.position.x) : stand.facing;
+      node.rotation.y = dampAngle(node.rotation.y, heading, 8, dt);
+    }
+  }
+
   private drawStations(frame: Frame, dt: number) {
     // A second machine eases onto its bay, and eases away when it is sent back.
     if (this.second) {
@@ -1032,14 +1392,6 @@ export class FloorScene {
       station.heat = damp(station.heat, state === "running" ? 1 : 0, 4, dt);
       station.smoke = damp(station.smoke, state === "down" ? 1 : 0, 2, dt);
       station.angle += station.speed * dt * 14;
-      // The running model has its own operator; the others stand by.
-      const standing = Math.max(0, (frame.crew[id] ?? 0) - (state === "running" ? 1 : 0));
-      station.helpers.forEach((helper, index) => {
-        helper.shown = damp(helper.shown, index < standing ? 1 : 0, 6, dt);
-        helper.node.visible = helper.shown > 0.01;
-        helper.node.scale.setScalar(Math.max(0.001, helper.shown));
-        helper.node.position.y = Math.abs(Math.sin(this.clock * 2.2 + index * 1.7)) * 0.02 * helper.shown;
-      });
       for (const spinner of station.spinners) spinner.node.rotation[spinner.axis] = station.angle;
       if (id === "welder" && station.heat > 0.02) {
         this.arc.position.copy(station.work).add(new THREE.Vector3(-0.15, 0.35, 0));
@@ -1107,14 +1459,20 @@ export class FloorScene {
       if (!template) continue;
       seen.add(actor.key);
       const goal = place(actor.x, actor.y);
-      // Carts waiting at one station line up instead of standing inside each other.
+      // Work waiting at a station stands on that station's waiting spots, each clear of everything else.
       const ahead = actor.wait ?? 0;
-      if (ahead > 0) {
-        if (actor.y > this.layout.aisle) goal.z += ahead * 1.15;
-        else goal.x += ahead * 1.75 * this.awayFromStation(actor.x, actor.y);
-      }
+      const spot = actor.queue !== undefined && ahead > 0 ? waitingSpot(actor.queue, ahead) : null;
+      // With no spot left it waits out of sight, as it would in the stores.
+      const room = ahead === 0 || spot !== null;
+      if (spot) goal.copy(place(spot[0], spot[1]));
+      else if (!room) goal.copy(this.movers.get(actor.key)?.goal ?? goal);
+      // Standing still, it faces along its spot. At a station it faces east along the lane, whichever way the
+      // work moves: a long bike turned the other way would reach across the next station's way out.
+      const rest = spot ? spot[2] : actor.queue !== undefined && ahead === 0 ? 0 : null;
       // A load on the forks sits just ahead of the forklift, lifted off the floor, and turns with it.
       const fork = actor.carried ? this.forklift : null;
+      const inHand = this.held?.what.type === "cart" && actor.key === `job:${this.held.what.jobId}`;
+      if (inHand) goal.set(this.held!.at.x, 0, this.held!.at.z);
       if (fork) {
         const facing = fork.node.rotation.y;
         goal.set(fork.node.position.x + Math.cos(facing) * FORK_REACH, 0, fork.node.position.z - Math.sin(facing) * FORK_REACH);
@@ -1124,7 +1482,7 @@ export class FloorScene {
         const node = template.clone(true);
         node.position.copy(goal);
         node.scale.setScalar(0.001);
-        if (actor.heading !== undefined) node.rotation.y = actor.heading;
+        node.rotation.y = actor.heading ?? rest ?? 0;
         this.scene.add(node);
         let pusher: THREE.Object3D | null = null;
         if (actor.prop !== "truck" && this.pusher) {
@@ -1138,35 +1496,62 @@ export class FloorScene {
           pusher,
           moving: 0,
           goal,
-          heading: actor.heading ?? 0,
+          heading: actor.heading ?? rest ?? 0,
           size: 0,
-          fixedHeading: actor.heading !== undefined
+          fixedHeading: actor.heading !== undefined,
+          hop: null,
+          lastStep: 0
         };
         this.movers.set(actor.key, mover);
       }
       // A cart turns to face the way its path is taking it.
       const step = goal.clone().sub(mover.goal);
+      // Sent to another standing place (a waiting spot, or the station when its turn comes), it is rolled
+      // there at a walk. That is a sudden move: along its path, one frame's step is much like the last one's,
+      // however fast the clock runs.
+      const stepped = Math.hypot(step.x, step.z);
+      if (snap || fork || inHand) mover.hop = null;
+      else if (!mover.hop && actor.queue !== undefined && stepped > HOP_FROM && stepped > 3 * mover.lastStep + 0.3)
+        mover.hop = { from: mover.node.position.clone(), done: 0, seconds: Math.min(1.8, Math.max(0.7, Math.hypot(goal.x - mover.node.position.x, goal.z - mover.node.position.z) / HOP_PACE)) };
       if (fork) mover.heading = fork.node.rotation.y;
-      else if (!mover.fixedHeading && step.lengthSq() > 1e-6) mover.heading = Math.atan2(-step.z, step.x);
+      // A truck is told which way it faces at every moment: it turns round on its way in.
+      else if (actor.heading !== undefined) mover.heading = actor.heading;
+      else if (rest !== null && !inHand && !mover.fixedHeading) {
+        // On its way to where it stands it faces the way it goes, and squares up as it gets there.
+        const toGo = goal.clone().sub(mover.node.position);
+        // Rolled to another standing place it keeps the way it will stand, all the way: a cart's wheels swivel,
+        // and a cart that turned on the spot by a station would swing its corner into what stands beside the lane.
+        mover.heading = mover.hop || Math.hypot(toGo.x, toGo.z) < 0.5 ? rest : Math.atan2(-toGo.z, toGo.x);
+      } else if (!mover.fixedHeading && step.lengthSq() > 1e-6) mover.heading = Math.atan2(-step.z, step.x);
       // On the forks it is as high as they are; the forks' own motion is already eased.
-      mover.node.position.y = fork ? FORK_REST + FORK_LIFT * fork.lift : snap ? 0 : damp(mover.node.position.y, 0, 8, dt);
+      mover.node.position.y = fork ? FORK_REST + FORK_LIFT * fork.lift : snap ? 0 : damp(mover.node.position.y, inHand ? 0.32 : 0, 8, dt);
       if (mover.pusher) {
         // Someone walks the cart to where it is going, and steps away once it is there. Nobody walks a load the forklift has.
-        const away = !fork && mover.node.position.distanceTo(goal) > 0.12;
+        const away = !fork && !inHand && mover.node.position.distanceTo(goal) > 0.12;
         mover.moving = damp(mover.moving, away ? 1 : 0, 6, dt);
         mover.pusher.scale.setScalar(Math.max(0.001, mover.moving));
         mover.pusher.position.y = Math.abs(Math.sin(this.clock * 9)) * 0.045 * mover.moving;
       }
       mover.goal.copy(goal);
+      mover.lastStep = stepped;
       if (snap) {
         mover.node.position.copy(goal);
         mover.node.rotation.y = mover.heading;
+      } else if (mover.hop) {
+        const hop = mover.hop;
+        hop.done = Math.min(1, hop.done + dt / hop.seconds);
+        // ease in and out
+        const share = hop.done * hop.done * (3 - 2 * hop.done);
+        mover.node.position.x = hop.from.x + (goal.x - hop.from.x) * share;
+        mover.node.position.z = hop.from.z + (goal.z - hop.from.z) * share;
+        mover.node.rotation.y = dampAngle(mover.node.rotation.y, mover.heading, 5, dt);
+        if (hop.done >= 1) mover.hop = null;
       } else {
         mover.node.position.x = damp(mover.node.position.x, goal.x, 9, dt);
         mover.node.position.z = damp(mover.node.position.z, goal.z, 9, dt);
         mover.node.rotation.y = dampAngle(mover.node.rotation.y, mover.heading, 7, dt);
       }
-      mover.size = damp(mover.size, Math.min(1, actor.alpha * 1.4), 8, dt);
+      mover.size = damp(mover.size, room ? Math.min(1, actor.alpha * 1.4) : 0, 8, dt);
       mover.node.scale.setScalar(Math.max(0.001, mover.size));
     }
     for (const [key, mover] of this.movers) {

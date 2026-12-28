@@ -28,7 +28,8 @@ import {
   OVERTIME_FEE,
   RUSH_FEE,
   STARTING_CASH,
-  STARTING_GOODWILL
+  STARTING_GOODWILL,
+  TRAINING_FEE
 } from "./economy.ts";
 import { rng } from "./rng.ts";
 import type {
@@ -48,6 +49,7 @@ import {
   PERSON_NAME,
   type PersonId,
   type Place,
+  type StationId,
   placeName,
   secondOf,
   RUN_WEEKS,
@@ -80,6 +82,13 @@ export const MAX_PRIORITY = 5;
 /** Every place somebody can work this week: the four stations, and the second machine if one is rented. */
 export function places(state: GameState): Place[] {
   return state.secondMachine ? [...STATIONS, secondOf(state.secondMachine)] : [...STATIONS];
+}
+
+/** The stations a person can work: the ones they came with, and the ones they have learned in this run. */
+export function abilitiesOf(state: GameState, personId: PersonId): StationId[] {
+  const own: readonly StationId[] = CREW.find((person) => person.id === personId)?.abilities ?? [];
+  const learned = state.skills?.[personId] ?? [];
+  return [...own, ...learned.filter((id) => !own.includes(id))];
 }
 
 export function homeRoster(): Roster {
@@ -259,6 +268,10 @@ export function weekScenario(state: GameState): Scenario {
       }
       return { ...workCenter, shifts };
     }),
+    // Carbon gives work only to a person who has the ability for the process, so a learned station goes on the person.
+    people: state.skills
+      ? (state.scenario.people ?? []).map((person) => ({ ...person, abilities: abilitiesOf(state, person.id as PersonId) }))
+      : state.scenario.people,
     assignments: boardRows(state),
     absences:
       state.chaos?.type === "out-sick"
@@ -339,6 +352,54 @@ export function weekSchedule(state: GameState): ScheduleResult {
   return scheduleScenario(weekScenario(state));
 }
 
+/**
+ * The priority moves that put one job just before another, or just after it when it is ahead of it now.
+ * Carbon looks at priority only between jobs with the same deadline type and due date, and breaks a tie
+ * by which job was released first. So one number on the moved job is not always enough: it would also pass
+ * every other job that shares the target's priority. Then the fewest numbers that give the order asked for
+ * are changed, and the moved job's own is the one changed whenever that alone does it.
+ */
+export function placeJob(state: GameState, movingId: string, targetId: string): { moves: Extract<Move, { type: "priority" }>[] } | { refused: string } | null {
+  const jobs = state.scenario.jobs;
+  const moving = jobs.find((job) => job.id === movingId);
+  const target = jobs.find((job) => job.id === targetId);
+  if (!moving || !target || moving.id === target.id) return null;
+  if (moving.deadlineType !== target.deadlineType) {
+    return { refused: `${moving.id} stays where it is: its deadline type is not the same as that of ${target.id}, and the type decides first. Press Change to set it.` };
+  }
+  if (moving.dueDate !== target.dueDate) {
+    return { refused: `${moving.id} stays where it is: it is not due the same day as ${target.id}, and the due date decides before priority does.` };
+  }
+  const level = new Set(jobs.filter((job) => job.deadlineType === target.deadlineType && job.dueDate === target.dueDate).map((job) => job.id));
+  const orderOf = (at: GameState) => weekSchedule(at).jobs.map((job) => job.jobId).filter((id) => level.has(id));
+  const now = orderOf(state);
+  const up = now.indexOf(movingId) > now.indexOf(targetId);
+  const wanted = now.filter((id) => id !== movingId);
+  wanted.splice(wanted.indexOf(targetId) + (up ? 0 : 1), 0, movingId);
+  if (wanted.join() === now.join()) return { moves: [] };
+
+  const priorityOf = (id: string) => jobs.find((job) => job.id === id)!.priority;
+  /** True when Carbon already puts `first` before `second` at the same priority. */
+  const tied = (first: string, second: string) => priorityOf(first) === priorityOf(second) && now.indexOf(first) < now.indexOf(second);
+  const single = new Map([[movingId, up ? target.priority - 1 : target.priority + 1]]);
+  const later = new Map<string, number>();
+  wanted.forEach((id, i) => later.set(id, i === 0 ? priorityOf(id) : Math.max(priorityOf(id), later.get(wanted[i - 1]!)! + (tied(wanted[i - 1]!, id) ? 0 : 1))));
+  const sooner = new Map<string, number>();
+  for (let i = wanted.length - 1; i >= 0; i--) {
+    const id = wanted[i]!;
+    sooner.set(id, i === wanted.length - 1 ? priorityOf(id) : Math.min(priorityOf(id), sooner.get(wanted[i + 1]!)! - (tied(id, wanted[i + 1]!) ? 0 : 1)));
+  }
+  const tries = [single, later, sooner]
+    .map((numbers) => [...numbers].filter(([id, priority]) => priority !== priorityOf(id)).map(([jobId, priority]) => ({ type: "priority" as const, jobId, priority })))
+    .filter((moves) => moves.length > 0 && moves.every((move) => move.priority >= 1 && move.priority <= MAX_PRIORITY))
+    .sort((a, b) => a.length - b.length);
+  for (const moves of tries) {
+    const after = { ...state, scenario: { ...state.scenario, jobs: jobs.map((job) => ({ ...job, priority: moves.find((move) => move.jobId === job.id)?.priority ?? job.priority })) } };
+    if (orderOf(after).join() === wanted.join()) return { moves };
+  }
+  return { refused: `There is no priority from 1 to ${MAX_PRIORITY} that puts ${moving.id} ${up ? "just before" : "just after"} ${target.id}. Change the priority of one of the jobs between them, then try again.` };
+}
+
 /** Fees the player has committed to this week; charged when the week runs. */
 export function plannedCharges(state: GameState): Charge[] {
   const charges: Charge[] = [];
@@ -353,6 +414,9 @@ export function plannedCharges(state: GameState): Charge[] {
   }
   if (state.secondMachine) {
     charges.push({ label: `Rent, second ${STATION_NAME[state.secondMachine]}`, amount: -MACHINE_RENT });
+  }
+  for (const lesson of state.learning ?? []) {
+    charges.push({ label: `Training, ${PERSON_NAME[lesson.personId]} on the ${STATION_NAME[lesson.stationId]}`, amount: -TRAINING_FEE });
   }
   for (const jobId of state.rushedThisWeek) {
     charges.push({ label: `${jobId} made ASAP`, amount: -RUSH_FEE });
@@ -622,7 +686,7 @@ export function applyMove(state: GameState, move: Move): MoveResult {
       const station = move.stationId;
       if (station !== null && !places(state).includes(station)) return refuse(state, "There is no such station.");
       // A second machine needs the same training as the first.
-      if (station !== null && !(person.abilities as readonly string[]).includes(baseOf(station))) {
+      if (station !== null && !abilitiesOf(state, person.id).includes(baseOf(station))) {
         return refuse(state, `${person.name} is not trained on the ${STATION_NAME[baseOf(station)]}.`);
       }
       const days = move.day === "week" ? [0, 1, 2, 3, 4] : [move.day];
@@ -635,6 +699,20 @@ export function applyMove(state: GameState, move: Move): MoveResult {
       const week = [...(state.roster[person.id] ?? WEEKDAYS.map(() => person.home))];
       for (const day of days) week[day] = station;
       return { state: { ...state, roster: { ...state.roster, [person.id]: week } } };
+    }
+
+    case "train": {
+      const person = CREW.find((member) => member.id === move.personId);
+      if (!person) return refuse(state, "There is no such person.");
+      if (!STATIONS.includes(move.stationId)) return refuse(state, "There is no such station.");
+      if (abilitiesOf(state, person.id).includes(move.stationId)) {
+        return refuse(state, `${person.name} is already trained on the ${STATION_NAME[move.stationId]}.`);
+      }
+      const learning = state.learning ?? [];
+      if (learning.some((lesson) => lesson.personId === person.id && lesson.stationId === move.stationId)) {
+        return refuse(state, `${person.name} is already learning the ${STATION_NAME[move.stationId]}.`);
+      }
+      return { state: { ...state, learning: [...learning, { personId: person.id, stationId: move.stationId }] } };
     }
 
     case "call": {
@@ -732,8 +810,14 @@ function runWeek(state: GameState): GameState {
         operation.start,
         operation.end
       );
+      // Setup comes first and makes no pieces: the pieces done are the share of the hours after it.
+      // Carbon counts setup as done once a step has pieces done, so the hours left next week come out
+      // as the hours of this step that did not fit in this one. A step stopped during its setup has
+      // made nothing, and sets up again.
+      const step = item?.routing.find((entry) => entry.id === stepId);
+      const setup = before > 0 || step?.setupUnit !== "Total Hours" ? 0 : Number(step.setupTime) || 0;
       const share =
-        finished || whole <= 0 ? 1 : Math.min(1, worked / whole);
+        finished || whole <= 0 ? 1 : whole <= setup ? 0 : Math.min(1, Math.max(0, (worked - setup) / (whole - setup)));
       done[stepId] = finished ? total : before + (total - before) * share;
       lastEnd = Math.max(lastEnd, Math.min(operation.end, end));
       if (operation.end > operation.start) {
@@ -977,6 +1061,12 @@ function runWeek(state: GameState): GameState {
   const cancelledIds = new Set(cancelled.map((c) => c.orderId));
   const shippedIds = new Set(shipped.map((s) => s.orderId));
   const week = state.week + 1;
+  // Training paid for this week is done: from next Monday the person can work the station.
+  const learned = state.learning ?? [];
+  const skills = learned.reduce<NonNullable<GameState["skills"]>>(
+    (all, lesson) => ({ ...all, [lesson.personId]: [...(all[lesson.personId] ?? []), lesson.stationId] }),
+    state.skills ?? {}
+  );
   const over = week >= RUN_WEEKS || cashAfter < BANKRUPT_AT;
   const advanced: GameState = {
     ...state,
@@ -1005,6 +1095,7 @@ function runWeek(state: GameState): GameState {
     newOrderIds: [],
     chaos: null,
     overtime: {},
+    ...(learned.length > 0 ? { skills, learning: [] } : {}),
     rushedThisWeek: [],
     expeditedThisWeek: {},
     calls: {},

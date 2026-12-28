@@ -1,9 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Floor, type FloorHandle, type Queued } from "../floor/Floor.tsx";
+import { type Cue, sound } from "./sound.ts";
+import { CLOCK_STOPS, StopClock } from "./StopClock.tsx";
+import { Paper } from "./Paper.tsx";
+import { Training } from "./Training.tsx";
+import { CustomerCall, CustomerFace, Mood } from "./Customers.tsx";
+import { type CustomerEvent, customerCard, moodOf, says } from "../game/customers.ts";
+import { ghostWeek, scoreOf, versusLine, type WeekScore } from "../game/ghost.ts";
+import { type MidweekMove, stopTheClock } from "../game/midweek.ts";
+import { type Hands, type Held, type Under, Floor, type FloorHandle, type Queued } from "../floor/Floor.tsx";
 import type { BayStock } from "../floor/bays.ts";
 import { playRange } from "../floor/playback.ts";
-import { type Beat, type StationNow, stationLoads, stationsAt, timeAxis, weekStory } from "../floor/story.ts";
+import { type Beat, type Midweek, type StationNow, stationLoads, stationsAt, timeAxis, weekStory } from "../floor/story.ts";
 import { weekVerdict } from "../floor/verdict.ts";
 import { addDays, DAY_MS, dayLabel, daysBetween, dayToMs, msToDay } from "../game/dates.ts";
 import { EXPEDITE_FEE, OVERTIME_FEE, RUSH_FEE, STAR_SCORES, score, stars } from "../game/economy.ts";
@@ -11,13 +19,13 @@ import type { DeadlineType } from "../../engine/simulator.js";
 import { ReorderRule } from "./ReorderRule.tsx";
 import { SecondMachine } from "./SecondMachine.tsx";
 import { DEADLINE_MEANS, DEADLINE_NAME, type Explanation, explainMove, type StationCapacity, stationCapacity, whyOrdered } from "../game/explain.ts";
-import { advanceWeek, applyMove, currentPlan, DEADLINE_TYPES, isAway, MAX_PRIORITY, newGame, plannedCharges, weekSchedule } from "../game/game.ts";
+import { abilitiesOf, advanceWeek, applyMove, currentPlan, DEADLINE_TYPES, isAway, MAX_PRIORITY, newGame, placeJob, plannedCharges, weekSchedule } from "../game/game.ts";
 import { jobIdsForItem, orderIdsOf, ticketsFor } from "../game/pegging.ts";
-import { count, daysAway, duration, plural } from "../game/words.ts";
+import { count, daysAway, duration, hoursAndMinutes, plural } from "../game/words.ts";
 import { Days, Hours, Qty } from "./Value.tsx";
 import { product, type ProductNode, type StockGroup, stockLines, ticketParts, SHIPPING_DAYS } from "../game/stock.ts";
 import type { GameState, Move, Overtime, WeekReport } from "../game/types.ts";
-import { baseOf, CREW, isSecond, PERSON_NAME, type PersonId, type Place, placeName, RUN_WEEKS, secondOf, SELLABLE, type SellableId, STATION_NAME, STATIONS, type StationId } from "../game/world.ts";
+import { baseOf, CREW, isSecond, PERSON_NAME, type PersonId, type Place, placeName, RULES_VERSION, RUN_WEEKS, secondOf, SELLABLE, type SellableId, STATION_NAME, STATIONS, type StationId } from "../game/world.ts";
 import { BikeDrawing } from "./BikeDrawing.tsx";
 import { Count } from "./Count.tsx";
 import { COACH, Coach, WORDS } from "./Coach.tsx";
@@ -82,7 +90,24 @@ function Lesson({ text }: { text: string }) {
 const away = (gone: boolean): Record<string, string> => (gone ? { inert: "" } : {});
 
 /** `left` is how many suggestions were due and unreleased when the last week ran: the result names them. */
-type Saved = { state: GameState; view: "plan" | "debrief"; left?: number };
+type Saved = {
+  state: GameState;
+  view: "plan" | "debrief";
+  left?: number;
+  /** What the planner alone would have made of the week that just ran. */
+  ghost?: WeekScore;
+  /** The changes made with the clock stopped in the week that just ran, for its story. */
+  midweek?: Midweek[];
+};
+/** The week as it stood on Monday, before any move: what the planner's own week is played from. */
+const MONDAY_KEY = "due-date:monday";
+function loadMonday(): GameState | null {
+  try {
+    return JSON.parse(localStorage.getItem(MONDAY_KEY) ?? "null") as GameState | null;
+  } catch {
+    return null;
+  }
+}
 type Dragging = "release" | "shift" | null;
 /** One move of this week's planning, what it changed, and the state it left. */
 type Step = { move: Move; said: Explanation; state: GameState };
@@ -97,10 +122,10 @@ function seedFromUrl(): number | null {
 
 function load(): Saved | null {
   try {
-    const saved = JSON.parse(localStorage.getItem(SAVE_KEY) ?? "null") as Saved | null;
+    const saved = JSON.parse(localStorage.getItem(SAVE_KEY) ?? "null") as (Saved & { rules?: number }) | null;
     if (!saved?.state?.scenario?.today || !Array.isArray(saved.state.history)) return null;
     // A run saved by an older version of the rules cannot be carried on.
-    if (typeof saved.state.nextJobNumber !== "number" || !saved.state.roster) return null;
+    if (saved.rules !== RULES_VERSION || typeof saved.state.nextJobNumber !== "number" || !saved.state.roster) return null;
     const wanted = seedFromUrl();
     return wanted !== null && wanted !== saved.state.seed ? null : saved;
   } catch {
@@ -127,6 +152,11 @@ const DEFAULT_TIP =
   "Do the tickets marked “Do it now”, add hours where a station has too much work, then run the week. Every change you make is explained here.";
 
 const hours = duration;
+/** A length of time for a narrow bar: "8h", "5h 45m", "30m". */
+const shortHours = (value: number) => {
+  const { hours: h, minutes: m } = hoursAndMinutes(value);
+  return h === 0 ? `${m}m` : m === 0 ? `${h}h` : `${h}h ${m}m`;
+};
 const STOCK_GROUPS: [StockGroup, string][] = [
   ["sell", "You sell"],
   ["make", "You make"],
@@ -184,6 +214,45 @@ function ProductRow({ node, depth }: { node: ProductNode; depth: number }) {
 const nth = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th")}`;
 const COACH_AT = (id: string) => COACH.findIndex((step) => step.id === id);
 /** The Plan page a move shows up on, so the game can point there. */
+/**
+ * Money seen moving: coins fly from where it was earned to the cash counter, or from the counter
+ * to where it was spent. Nothing flies for someone who asked for less motion.
+ */
+function flyCoins(spot: { x: number; y: number } | null, amount: number) {
+  const till = document.querySelector<HTMLElement>(".stat")?.getBoundingClientRect();
+  if (!spot || !till || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const bank = { x: till.left + till.width / 2, y: till.top + till.height / 2 };
+  const [from, to] = amount > 0 ? [spot, bank] : [bank, spot];
+  const count = Math.min(9, Math.max(3, Math.round(Math.abs(amount) / 160)));
+  for (let i = 0; i < count; i++) {
+    const coin = document.createElement("i");
+    coin.className = `coin ${amount > 0 ? "in" : "out"}`;
+    document.body.append(coin);
+    const sway = (i - (count - 1) / 2) * 16;
+    const run = coin.animate(
+      [
+        { transform: `translate(${from.x}px, ${from.y}px) scale(0.3)`, opacity: 0 },
+        { transform: `translate(${from.x + sway}px, ${from.y - 46}px) scale(1)`, opacity: 1, offset: 0.22 },
+        { transform: `translate(${(from.x + to.x) / 2 + sway}px, ${Math.min(from.y, to.y) - 30}px) scale(1)`, opacity: 1, offset: 0.6 },
+        { transform: `translate(${to.x}px, ${to.y}px) scale(0.4)`, opacity: 0.2 }
+      ],
+      { duration: 950, delay: i * 70, easing: "cubic-bezier(0.3, 0.7, 0.2, 1)", fill: "both" }
+    );
+    run.onfinish = () => {
+      coin.remove();
+      if (amount > 0) sound.play("coin");
+    };
+  }
+}
+
+/** The crew by name, in a fixed order: each keeps the same figure on the floor. */
+const CAST = CREW.map((person) => person.name);
+/** How many effects of a change the panel shows before "Show more". */
+const SHORT_EFFECTS = 3;
+/** What a customer speaks about on the front page, when more than one thing happened to them in a week. */
+const WORST_FIRST = ["cancelled", "late", "shipped"] as const;
+/** What a move sounds like. The rest land with a soft thud. */
+const CUE_OF: Partial<Record<Move["type"], Cue>> = { release: "page", expedite: "truck", machine: "machine", decline: "fee" };
 const TAB_OF: Partial<Record<Move["type"], "materials" | "jobs" | "people">> = {
   rush: "jobs",
   policy: "materials",
@@ -192,6 +261,7 @@ const TAB_OF: Partial<Record<Move["type"], "materials" | "jobs" | "people">> = {
   call: "jobs",
   assign: "people",
   machine: "people",
+  train: "people",
   overtime: "people"
 };
 
@@ -221,6 +291,8 @@ export function App() {
   const [panels, setPanels] = useState(true);
   const [asking, setAsking] = useState(false);
   const [words, setWords] = useState(false);
+  /** The station an overtime token is being dragged over on the floor. */
+  const shiftOver = useRef<string | null>(null);
   // The product page stays on its last product while it eases out.
   const [shownProduct, setShownProduct] = useState<SellableId>("city-bike");
   const [productOpen, setProductOpen] = useState(false);
@@ -239,6 +311,47 @@ export function App() {
   const [jobOpen, setJobOpen] = useState<string | null>(null);
   const [picked, setPicked] = useState<{ personId: PersonId; day: number } | null>(null);
   const [wholeWeek, setWholeWeek] = useState(false);
+  /** The change panel lists a few effects and keeps the rest behind a button, so it does not cover the floor. */
+  const [allEffects, setAllEffects] = useState(false);
+  useEffect(() => setAllEffects(false), [trail.at]);
+  /** Stops of the clock left this week, and whether it is stopped now. */
+  const [stops, setStops] = useState(CLOCK_STOPS);
+  const [stopped, setStopped] = useState(false);
+  /** A customer on the phone: one line, said once. */
+  const [call, setCall] = useState<{ key: string; name: string; line: string; tone: "good" | "bad" | "plain" } | null>(null);
+  const ring = useCallback((name: string, event: CustomerEvent, detail: Parameters<typeof says>[2], key: string) => {
+    setCall({ key, name, line: says(name, event, detail), tone: event === "shipped" ? "good" : event === "order" ? "plain" : "bad" });
+    sound.play("bell");
+  }, []);
+  const [monday, setMondayState] = useState<GameState | null>(loadMonday);
+  const setMonday = (at: GameState) => {
+    setMondayState(at);
+    try {
+      localStorage.setItem(MONDAY_KEY, JSON.stringify(at));
+    } catch {
+      // Without it the planner's week is played from the week as it stands at Run.
+    }
+  };
+  /** What the last stop of the clock changed, shown for a moment as the week plays on. */
+  const [stopSaid, setStopSaid] = useState<{ title: string; effect: string; tone: "good" | "bad" | "plain" } | null>(null);
+  useEffect(() => {
+    if (!stopSaid) return;
+    const timer = setTimeout(() => setStopSaid(null), 9000);
+    return () => clearTimeout(timer);
+  }, [stopSaid]);
+  const [muted, setMuted] = useState(sound.muted);
+  // A browser lets a page make sound only after the player has touched it.
+  useEffect(() => {
+    const unlock = () => sound.unlock();
+    window.addEventListener("pointerdown", unlock);
+    window.addEventListener("keydown", unlock);
+    return () => {
+      window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("keydown", unlock);
+    };
+  }, []);
+  /** Counts clicks on the empty spare bay; each one opens the second machine's choices. */
+  const [spareAsk, setSpareAsk] = useState(0);
   const [guide, setGuide] = useState<number | null>(() => {
     try {
       return localStorage.getItem(GUIDED_KEY) ? null : 0;
@@ -264,7 +377,7 @@ export function App() {
 
   useEffect(() => {
     try {
-      localStorage.setItem(SAVE_KEY, JSON.stringify(saved));
+      localStorage.setItem(SAVE_KEY, JSON.stringify({ ...saved, rules: RULES_VERSION }));
     } catch {
       // A full or blocked store only costs the resume; the run goes on.
     }
@@ -281,17 +394,64 @@ export function App() {
       const result = applyMove(state, move);
       if (result.refused) {
         setRefused(result.refused);
+        sound.play("refuse");
         return;
+      }
+      sound.play(CUE_OF[move.type] ?? "drop");
+      if (move.type === "decline") {
+        const lost = state.orders.find((order) => order.id === move.orderId);
+        if (lost) ring(lost.customer, "declined", { quantity: lost.quantity }, `${lost.id}:declined`);
       }
       const said = explainMove(state, result.state, move);
       setRefused(null);
-      setTrail((old) => ({
-        base: old.base,
-        steps: [...old.steps.slice(0, old.at), { move, said, state: result.state }],
-        at: old.at + 1
-      }));
+      setTrail((old) => {
+        // Pressing + or − on one number of a reorder rule several times is one change: the last press replaces
+        // the one before it, so Undo takes the number back to where it started and not one unit at a time.
+        const last = old.steps[old.at - 1];
+        const again =
+          move.type === "policy" &&
+          last?.move.type === "policy" &&
+          last.move.itemId === move.itemId &&
+          !("reorderingPolicy" in move.change) &&
+          Object.keys(last.move.change).join() === Object.keys(move.change).join();
+        if (again) {
+          const from = old.at >= 2 ? old.steps[old.at - 2]!.state : old.base;
+          return { base: old.base, steps: [...old.steps.slice(0, old.at - 1), { move, said: explainMove(from, result.state, move), state: result.state }], at: old.at };
+        }
+        return { base: old.base, steps: [...old.steps.slice(0, old.at), { move, said, state: result.state }], at: old.at + 1 };
+      });
       setSaved({ state: result.state, view: "plan" });
-      if (said.where) floor.current?.ping(said.where, toneOf(said));
+      if (move.type === "assign") {
+        // The rings say where: green where the person went, red at a station the move left with nobody all week.
+        const staffed = (at: GameState, place: string) => CREW.some((person) => (at.roster[person.id] ?? []).slice(0, 5).includes(place as Place));
+        if (move.stationId) floor.current?.ping(move.stationId, "good");
+        for (const place of lanes) if (staffed(state, place) && !staffed(result.state, place)) floor.current?.ping(place, "bad");
+      } else if (said.where) floor.current?.ping(said.where, toneOf(said));
+    },
+    [state, planning]
+  );
+
+  /**
+   * Makes several moves at one press, each from the state the one before it left.
+   * Calling `play` in a loop would start every move from the same state, and only the last would stay.
+   */
+  const playAll = useCallback(
+    (moves: Move[]) => {
+      if (!planning) return;
+      let at = state;
+      const steps: Step[] = [];
+      for (const move of moves) {
+        const result = applyMove(at, move);
+        if (result.refused) continue;
+        steps.push({ move, said: explainMove(at, result.state, move), state: result.state });
+        at = result.state;
+      }
+      if (steps.length === 0) return;
+      sound.play("drop");
+      setRefused(null);
+      setTrail((old) => ({ base: old.base, steps: [...old.steps.slice(0, old.at), ...steps], at: old.at + steps.length }));
+      setSaved({ state: at, view: "plan" });
+      for (const step of steps) if (step.move.type === "assign" && step.move.stationId) floor.current?.ping(step.move.stationId, "good");
     },
     [state, planning]
   );
@@ -394,8 +554,8 @@ export function App() {
   const told = playing ?? (debrief ? report : null);
   const names = state.scenario.items;
   const beats = useMemo<Beat[]>(
-    () => (told ? weekStory(told, (id) => names.find((item) => item.id === id)?.name ?? id) : []),
-    [told, names]
+    () => (told ? weekStory(told, (id) => names.find((item) => item.id === id)?.name ?? id, saved.midweek) : []),
+    [told, names, saved.midweek]
   );
   const axis = useMemo(() => (playing ? timeAxis(playing) : null), [playing]);
   const live = useRef({ beats, seen: 0, report: playing, key: "", axis });
@@ -442,11 +602,128 @@ export function App() {
     if (!ran) return;
     setRefused(null);
     setBefore(state);
-    setSaved({ state: next, view: "debrief", left: dueNow.length });
+    setStops(CLOCK_STOPS);
+    setStopped(false);
+    // What was open for editing belongs to the week that is now running.
+    setJobOpen(null);
+    setPicked(null);
+    sound.play("start");
+    // The planner plays the same week from the same Monday, pressing every ticket on its day and nothing else.
+    const from = monday && monday.seed === state.seed && monday.week === state.week && monday.phase === "planning" ? monday : trail.base;
+    const ghost = from.phase === "planning" && from.week === state.week ? ghostWeek(from).score : undefined;
+    setSaved({ state: next, view: "debrief", left: dueNow.length, ghost });
     setTrail({ base: next, steps: [], at: 0 });
     floor.current?.home();
     watch(ran);
   };
+
+  /** The week being watched can be changed only when its Monday is still known. */
+  const canStop = playing !== null && before !== null && before.scenario.today === playing.startDay && stops > 0;
+  /** One change with the clock stopped: the week is planned again with it, and plays on from the same instant. */
+  const useStop = (move: MidweekMove): string | null => {
+    if (!playing || !before || !status) return "The week is not playing.";
+    const result = stopTheClock(before, status.t, move);
+    if (result.refused) {
+      sound.play("refuse");
+      return result.refused;
+    }
+    const ran = result.state.history.at(-1);
+    if (!ran) return "The week could not be planned again.";
+    setBefore(result.weekStart);
+    const logged: Midweek =
+      move.type === "assign"
+        ? { at: status.t, title: `${PERSON_NAME[move.personId]} is sent ${move.stationId ? `to the ${placeName(move.stationId)}` : "off the floor"}`, where: move.stationId }
+        : { at: status.t, charge: move.type === "saturday" ? `Saturday shift, ${STATION_NAME[move.stationId]}` : `Sooner delivery of ${move.poId}` };
+    setSaved({ state: result.state, view: "debrief", left: saved.left, ghost: saved.ghost, midweek: [...(saved.midweek ?? []), logged] });
+    setTrail({ base: result.state, steps: [], at: 0 });
+    setStops((left) => left - 1);
+    setStopped(false);
+    sound.play("start");
+    // What the change did to the week, in the two numbers that matter: jobs finished and orders shipped.
+    const tomorrow = dayLabel(addDays(msToDay(status.t), 1)).slice(0, 3);
+    const title =
+      move.type === "assign"
+        ? `${PERSON_NAME[move.personId]} is ${move.stationId ? `at the ${placeName(move.stationId)}` : "off the floor"} from ${tomorrow}`
+        : move.type === "saturday"
+          ? `The ${STATION_NAME[move.stationId]} works this Saturday`
+          : "The truck comes sooner";
+    const count = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+    const parts = [
+      ran.completed.length !== playing.completed.length ? `${count(ran.completed.length, "job")} finish this week, not ${playing.completed.length}` : null,
+      ran.shipped.length !== playing.shipped.length ? `${count(ran.shipped.length, "order")} ship, not ${playing.shipped.length}` : null
+    ].filter(Boolean);
+    const gain = ran.completed.length - playing.completed.length + (ran.shipped.length - playing.shipped.length);
+    setStopSaid({
+      title,
+      effect: parts.length > 0 ? `${parts.join(". ")}.` : "The same jobs finish this week. Watch the lanes for what moved.",
+      tone: gain > 0 ? "good" : gain < 0 ? "bad" : "plain"
+    });
+    watch(ran, status.t);
+    const where = move.type === "assign" ? move.stationId : move.type === "saturday" ? move.stationId : "dock";
+    if (where) floor.current?.ping(where, "good");
+    return null;
+  };
+
+  const over = state.phase === "over";
+  // A new week opens with a call from whoever just ordered.
+  const called = useRef("");
+  useEffect(() => {
+    if (!planning) return;
+    const fresh = state.orders.find((order) => state.newOrderIds.includes(order.id));
+    const key = `${state.seed}:${state.week}`;
+    if (!fresh || called.current === key) return;
+    called.current = key;
+    ring(fresh.customer, "order", { quantity: fresh.quantity, item: itemName(fresh.itemId), day: dayLabel(fresh.promisedDate) }, `${fresh.id}:new`);
+  }, [planning, state.week, state.seed]);
+  const callCard = call && (
+    <CustomerCall
+      key={call.key}
+      card={customerCard(call.name)}
+      mood={moodOf(state, call.name)}
+      line={call.line}
+      tone={call.tone}
+      onDone={() => setCall((now) => (now?.key === call.key ? null : now))}
+    />
+  );
+  /** The week against the planner's, and what the paper prints about it. */
+  const versus = useMemo(
+    () =>
+      report && saved.ghost
+        ? versusLine(scoreOf(report, { cash: report.cashBefore } as GameState, { cash: report.cashAfter } as GameState), saved.ghost)
+        : null,
+    [report, saved.ghost]
+  );
+  const paperFacts = report
+    ? [
+        { label: "Shipped on time", value: String(report.shipped.filter((order) => order.lateDays === 0).length), tone: report.shipped.some((order) => order.lateDays === 0) ? ("good" as const) : undefined },
+        { label: "Shipped late", value: String(report.shipped.filter((order) => order.lateDays > 0).length), tone: report.shipped.some((order) => order.lateDays > 0) ? ("bad" as const) : undefined },
+        { label: "Jobs finished", value: String(report.completed.length) },
+        ...(report.cancelled.length > 0 ? [{ label: "Orders lost", value: String(report.cancelled.length), tone: "bad" as const }] : [])
+      ]
+    : [];
+  const paperQuotes = report
+    ? [
+        ...report.cancelled.map((order) => ({ name: order.customer, event: "cancelled" as const, detail: {} })),
+        ...report.shipped.map((order) => ({
+          name: order.customer,
+          event: order.lateDays > 0 ? ("late" as const) : ("shipped" as const),
+          detail: { quantity: order.quantity, item: itemName(order.itemId), day: dayLabel(order.day), lateDays: order.lateDays }
+        }))
+      ]
+        // each customer speaks once, about the worst thing that happened to them: a cancelled order, then a late one
+        .sort((a, b) => WORST_FIRST.indexOf(a.event) - WORST_FIRST.indexOf(b.event))
+        .filter((said, i, all) => all.findIndex((other) => other.name === said.name) === i)
+        .slice(0, 3)
+        .map((said) => {
+          const card = customerCard(said.name);
+          return {
+            name: said.name,
+            line: says(said.name, said.event, said.detail),
+            tone: said.event === "shipped" ? ("good" as const) : ("bad" as const),
+            face: <CustomerFace card={card} mood={moodOf(state, said.name)} size={30} />
+          };
+        })
+    : [];
 
   const newRun = (seed: number) => {
     const fresh = start(seed);
@@ -454,6 +731,7 @@ export function App() {
     setPlaying(null);
     setRefused(null);
     setSaved(fresh);
+    setMonday(fresh.state);
     setTrail({ base: fresh.state, steps: [], at: 0 });
     floor.current?.home();
   };
@@ -464,8 +742,11 @@ export function App() {
     setDragging(null);
     const [type, value] = event.dataTransfer.getData("text/plain").split(":");
     if (type === "release" && value) play({ type: "release", plannedOrderId: value });
-    if (type === "shift" && value && (STATIONS as readonly string[]).includes(target)) {
-      play({ type: "overtime", stationId: target as StationId, shift: value as Overtime });
+    // Dropped on the floor, a shift goes to the station under the pointer; a second machine keeps its first one's hours.
+    const under = target === "floor" ? floor.current?.stationAt(event.clientX, event.clientY) : target;
+    const station = under ? baseOf(under) : null;
+    if (type === "shift" && value && station && (STATIONS as readonly string[]).includes(station)) {
+      play({ type: "overtime", stationId: station, shift: value as Overtime });
     }
   };
   const drag = (kind: "release" | "shift", value: string) => ({
@@ -486,28 +767,71 @@ export function App() {
     ...new Set(schedule.operations.filter((op) => op.jobId === jobId).map((op) => op.workCenterId ?? op.processId))
   ];
   /**
-   * A job dropped on another takes the place before or after it, by priority. Carbon looks at priority
-   * only between jobs with the same deadline type and due date, so a drop anywhere else is refused with the reason.
+   * A job dropped on another takes the place just before it, or just after it when it was ahead. Carbon looks at
+   * priority only between jobs with the same deadline type and due date, so a drop anywhere else is refused with the reason.
    */
-  const dropJob = (movingId: string, targetId: string) => {
-    const moving = state.scenario.jobs.find((job) => job.id === movingId);
-    const target = state.scenario.jobs.find((job) => job.id === targetId);
-    if (!moving || !target || moving.id === target.id) return;
-    if (moving.deadlineType !== target.deadlineType) {
-      setRefused(`${moving.id} stays where it is: its deadline type is not the same as that of ${target.id}, and the type decides first. Press Change to set it.`);
-      return;
+  const jobDrop = (movingId: string, targetId: string) => placeJob(state, movingId, targetId);
+  /** Returns true when the job moved. */
+  const dropJob = (movingId: string, targetId: string): boolean => {
+    const result = jobDrop(movingId, targetId);
+    if (!result) return false;
+    if ("refused" in result) {
+      setRefused(result.refused);
+      return false;
     }
-    if (moving.dueDate !== target.dueDate) {
-      setRefused(`${moving.id} stays where it is: it is not due the same day as ${target.id}, and the due date decides before priority does.`);
-      return;
+    if (result.moves.length === 1) play(result.moves[0]!);
+    else if (result.moves.length > 1) playAll(result.moves);
+    return true;
+  };
+
+  /** Who a figure on the floor is: the people there on Monday, the last of them first, as the floor picks them up. */
+  /** The person a figure on the floor is: the one picked up is the one who moves. */
+  const personAt = (who: string, place: string) => CREW.find((person) => person.name === who && (state.roster[person.id]?.[0] ?? null) === place) ?? null;
+  const handMove = (held: Held, under: Under | null): Move | null => {
+    if (held.type !== "person" || under?.type !== "station" || under.place === held.place) return null;
+    const person = personAt(held.who, held.place);
+    return person ? { type: "assign", personId: person.id, day: "week", stationId: under.place as Place } : null;
+  };
+  /** The player's hands on the floor: people go to stations, a cart goes ahead of or behind another. */
+  const hands: Hands = {
+    grab: (held) => {
+      const can = planning && (held.type === "cart" || personAt(held.who, held.place) !== null);
+      if (can) sound.play("pick");
+      return can;
+    },
+    over: (held, under) => {
+      if (held.type === "cart") {
+        const result = under?.type === "cart" ? jobDrop(held.jobId, under.jobId) : null;
+        return result ? !("refused" in result) : null;
+      }
+      const move = handMove(held, under);
+      return move ? !applyMove(state, move).refused : null;
+    },
+    drop: (held, under) => {
+      if (held.type === "cart") {
+        const moved = under?.type === "cart" ? dropJob(held.jobId, under.jobId) : false;
+        if (!moved) sound.play(under?.type === "cart" ? "refuse" : "drop");
+        return moved;
+      }
+      const move = handMove(held, under);
+      if (!move) {
+        sound.play("drop");
+        return false;
+      }
+      const refused = applyMove(state, move).refused;
+      play(move);
+      return !refused;
+    },
+    pick: (under) => {
+      if (under.type === "spare") {
+        setPlanTab("people");
+        setSpareAsk((count) => count + 1);
+      } else if (under.type === "cart") {
+        setPlanTab("jobs");
+        for (const place of stationsOf(under.jobId)) floor.current?.ping(place);
+      } else if (under.type === "person") setPlanTab("people");
+      else floor.current?.focus(under.place);
     }
-    const up = queue.indexOf(movingId) > queue.indexOf(targetId);
-    const priority = up ? target.priority - 1 : target.priority + 1;
-    if (priority < 1 || priority > MAX_PRIORITY) {
-      setRefused(`${target.id} already has priority ${target.priority}, the ${up ? "first" : "last"} there is. Change its priority, then try again.`);
-      return;
-    }
-    if (priority !== moving.priority) play({ type: "priority", jobId: moving.id, priority });
   };
   const setShift = (stationId: StationId, shift: Overtime | null) => {
     setMenu(null);
@@ -527,7 +851,7 @@ export function App() {
     hadSecond.current = at;
   }, [state.secondMachine, playing]);
   const floorCrew = useMemo(
-    () => Object.fromEntries(capacity.map((row) => [row.stationId, row.crew[0]?.length ?? 0])),
+    () => Object.fromEntries(capacity.map((row) => [row.stationId, row.crew[0] ?? []])),
     [capacity]
   );
   /** Stations with a weekday nobody is assigned to. */
@@ -571,6 +895,15 @@ export function App() {
     if (count !== live.current.seen) {
       const newest = all[count - 1];
       if (count > live.current.seen && newest?.where) floor.current?.ping(newest.where, newest.tone);
+      // One step forward is heard; a jump along the timeline is not.
+      const sent = count === live.current.seen + 1 && newest ? live.current.report?.shipped.find((order) => newest.title === `Shipped to ${order.customer}` || newest.title.startsWith(`Shipped to ${order.customer}`)) : undefined;
+      if (sent) {
+        ring(sent.customer, sent.lateDays > 0 ? "late" : "shipped", { quantity: sent.quantity, item: sent.itemId.replace(/-/g, " "), lateDays: sent.lateDays }, `${sent.orderId}:sent`);
+      }
+      if (count === live.current.seen + 1 && newest && newest.amount !== 0 && newest.where) flyCoins(floor.current?.screenOf(newest.where) ?? null, newest.amount);
+      if (count === live.current.seen + 1 && newest && !newest.minor) {
+        sound.play(newest.amount > 0 ? "ship" : newest.amount < 0 ? "fee" : newest.where === "dock" ? "truck" : newest.tone === "bad" ? "refuse" : "page");
+      }
       live.current.seen = count;
       setSeen(count);
     }
@@ -598,7 +931,13 @@ export function App() {
     const onKey = (event: KeyboardEvent) => {
       if (event.target instanceof HTMLElement && event.target.closest("input, textarea")) return;
       if (event.key === "h" || event.key === "H") setPanels((on) => !on);
-      if (event.key === "Escape") setMenu(null);
+      // Escape closes whatever is open on top: a station's menu, the Words and Products pages, the New run question.
+      if (event.key === "Escape") {
+        setMenu(null);
+        setWords(false);
+        setProductOpen(false);
+        setAsking(false);
+      }
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "z") {
         event.preventDefault();
         goTo(trail.at + (event.shiftKey ? 1 : -1));
@@ -690,6 +1029,8 @@ export function App() {
   const loads = useMemo(() => (report ? stationLoads(report) : []), [report]);
   const busiest = loads.reduce((top, load) => (load.share > top.share ? load : top), { stationId: "", open: 0, busy: 0, share: 0 });
 
+  /** True on a day of this week (0 is Monday) that a broken station is still down. */
+  const brokenOn = (place: string, day: number) => state.chaos?.type === "machine-down" && state.chaos.stationId === baseOf(place) && !isSecond(place) && day < state.chaos.days;
   const chaosText = (() => {
     const chaos = state.chaos;
     if (!chaos) return null;
@@ -776,7 +1117,7 @@ export function App() {
       }
     }
   }, [guide]);
-  const verdict = useMemo(() => (report ? weekVerdict(report, saved.left ?? 0, state.phase === "over", lateOrders) : []), [report, saved.left, state.phase, lateOrders]);
+  const verdict = useMemo(() => (report ? weekVerdict(report, saved.left ?? 0, state.phase === "over", lateOrders, itemName) : []), [report, saved.left, state.phase, lateOrders, state.scenario.items]);
   const total = score(state.cash, state.goodwill);
   const won = stars(state.cash, state.goodwill);
   const weekNumber = Math.min(state.week + 1, RUN_WEEKS);
@@ -800,7 +1141,9 @@ export function App() {
         paused={paused || scrubbing}
         slowAt={slowAt}
         crew={floorCrew}
+        cast={CAST}
         second={shownSecond}
+        hands={planning ? hands : null}
         onTime={onTime}
         onDone={onDone}
       >
@@ -895,11 +1238,18 @@ export function App() {
         onDragOver={(event) => {
           event.preventDefault();
           setDragOver("floor");
+          // A shift shows which station it would land on: rings go out from the one under the pointer.
+          if (dragging !== "shift") return;
+          const under = floor.current?.stationAt(event.clientX, event.clientY) ?? null;
+          if (under !== shiftOver.current) {
+            shiftOver.current = under;
+            if (under) floor.current?.ping(under);
+          }
         }}
         onDragLeave={() => setDragOver(null)}
         onDrop={(event) => onDrop(event, "floor")}
       >
-        <span>Drop here to start it</span>
+        <span>{dragging === "shift" ? "Drop it on a station" : "Drop here to start it"}</span>
       </div>
 
       <header className="bar">
@@ -944,6 +1294,21 @@ export function App() {
             <button className="ib" aria-label="Show or hide the panels" data-tip="Show or hide the panels (H)" onClick={() => setPanels((on) => !on)}>
               <IconPanels />
             </button>
+            <button
+              className="ib"
+              aria-label={muted ? "Turn the sound on" : "Turn the sound off"}
+              aria-pressed={!muted}
+              data-tip={muted ? "Sound is off. Click to turn it on." : "Sound is on. Click to turn it off."}
+              onClick={() => {
+                sound.setMuted(!muted);
+                setMuted(!muted);
+              }}
+            >
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M2.5 6.2h2.3L8 3.4v9.2L4.8 9.8H2.5z" />
+                {muted ? <path d="M10.6 6.2l3 3.6m0-3.6l-3 3.6" /> : <path d="M10.4 5.6a3.4 3.4 0 010 4.8M12.2 3.9a5.8 5.8 0 010 8.2" />}
+              </svg>
+            </button>
             <button className="ib text" data-tip="What you build: each bike's parts, stations and hours" onClick={() => setProductOpen(true)}>
               Products
             </button>
@@ -961,6 +1326,7 @@ export function App() {
       </header>
 
       <aside className="rail left paper" {...away(mode !== "plan" || !panels)}>
+        {mode === "plan" && callCard}
         <div className="rail-head">
           <h1>Orders</h1>
         </div>
@@ -984,15 +1350,22 @@ export function App() {
                   onPointerLeave={() => setLinked(null)}
                 >
                   <div className="line">
-                    <b>
+                    <b className="who-orders">
+                      <CustomerFace card={customerCard(order.customer)} mood={moodOf(state, order.customer)} size={24} />
                       {order.customer}
                       {isNew && <span className="tag">NEW</span>}
                     </b>
                     <span className="num">{money(order.payout)}</span>
                   </div>
                   <div className="line">
-                    <span className="sub">
-                      <Qty n={order.quantity} name={itemName(order.itemId)} />
+                    <span className="sub trust">
+                      <span>
+                        <Qty n={order.quantity} name={itemName(order.itemId)} />
+                      </span>
+                      <span className="trust-dots">
+                        <small>Trust</small>
+                        <Mood card={customerCard(order.customer)} mood={moodOf(state, order.customer)} />
+                      </span>
                     </span>
                     <span className="meta">
                       {late > 0
@@ -1133,7 +1506,9 @@ export function App() {
                 }`}
                 data-tip={(() => {
                   const item = plan.items.find((entry) => entry.itemId === order.itemId);
-                  return `Why: ${item ? whyOrdered(item, order).replace("By then", `by ${dayLabel(order.dueDate)}`) : "it keeps enough on the shelf."}`;
+                  const stocked = state.scenario.items.find((entry) => entry.id === order.itemId);
+                  const have = stocked && { onHand: stocked.onHand, made: stocked.replenishment === "Make" };
+                  return `Why: ${item ? whyOrdered(item, order, have).replace("By then", `by ${dayLabel(order.dueDate)}`) : "it keeps enough on the shelf."}`;
                 })()}
                 {...(planning ? drag("release", order.id) : {})}
               >
@@ -1168,9 +1543,16 @@ export function App() {
                   if (sources.length === 0) return null;
                   const customers = (ids: string[]) =>
                     [...new Set(ids.map((id) => state.orders.find((card) => card.id === id)?.customer).filter(Boolean))].join(", ");
-                  const said = sources.map((source) =>
+                  // A customer with two orders behind one ticket is named once, with the count.
+                  const ordersOf = new Map<string, number>();
+                  for (const source of sources) if (source.type === "order") ordersOf.set(source.customer, (ordersOf.get(source.customer) ?? 0) + 1);
+                  const named = new Set<string>();
+                  const first = (customer: string) => !named.has(customer) && named.add(customer) !== undefined;
+                  const said = sources.filter((source) => source.type !== "order" || first(source.customer)).map((source) =>
                     source.type === "order"
-                      ? `${source.customer}’s order`
+                      ? ordersOf.get(source.customer)! > 1
+                        ? `${source.customer}’s ${ordersOf.get(source.customer)} orders`
+                        : `${source.customer}’s order`
                       : source.type === "forecast"
                         ? "expected sales"
                         : source.type === "job"
@@ -1331,18 +1713,19 @@ export function App() {
                   return (
                     <div key={person.id} className={`person ${open ? "open" : ""}`}>
                       <div className="board-row" role="row">
-                        <span className="who" data-tip={`${person.name} is trained on the ${person.abilities.map((id) => STATION_NAME[id]).join(" and the ")}.`}>
+                        <span className="who" data-tip={`${person.name} is trained on the ${abilitiesOf(state, person.id).map((id) => STATION_NAME[id]).join(" and the ")}.`}>
                           <b>{person.name}</b>
-                          <small>{person.abilities.map((id) => STATION_SHORT[id]).join(" · ")}</small>
+                          <small>{abilitiesOf(state, person.id).map((id) => STATION_SHORT[id]).join(" · ")}</small>
                         </span>
                         {[0, 1, 2, 3, 4].map((day) => {
                           const sick = isAway(state, person.id, day);
                           const at = sick ? null : (state.roster[person.id]?.[day] ?? null);
+                          const broken = at !== null && brokenOn(at, day);
                           return (
                             <button
                               key={day}
                               role="gridcell"
-                              className={`cell ${sick ? "away" : at ? "" : "off"} ${open?.day === day ? "picked" : ""} ${
+                              className={`cell ${sick ? "away" : at ? "" : "off"} ${broken ? "broken" : ""} ${open?.day === day ? "picked" : ""} ${
                                 dayHot && dayHot.day === day ? (at === dayHot.place ? "hot" : "dim") : ""
                               }`}
                               style={at ? { ["--tone" as string]: colorOf(at) } : undefined}
@@ -1350,7 +1733,9 @@ export function App() {
                               data-tip={
                                 sick
                                   ? `${person.name} is out sick`
-                                  : `${person.name}, ${dayLabel(addDays(today, day))}: ${at ? placeName(at) : "off the floor"}. Click to change.`
+                                  : broken
+                                    ? `${person.name}, ${dayLabel(addDays(today, day))}: the ${placeName(at!)} is broken that day, so nothing is made there. Click to change.`
+                                    : `${person.name}, ${dayLabel(addDays(today, day))}: ${at ? placeName(at) : "off the floor"}. Click to change.`
                               }
                               onClick={() => setPicked(open?.day === day ? null : { personId: person.id, day })}
                             >
@@ -1368,7 +1753,7 @@ export function App() {
                           <div className="options">
                             {[
                               // A second machine is offered beside the first, to people trained on it.
-                              ...person.abilities.flatMap((id): Place[] => (state.secondMachine === id ? [id, secondOf(id)] : [id])),
+                              ...abilitiesOf(state, person.id).flatMap((id): Place[] => (state.secondMachine === id ? [id, secondOf(id)] : [id])),
                               null
                             ].map((id) => (
                               <button
@@ -1399,11 +1784,14 @@ export function App() {
                   data-tip="Put every person back at their own station for all five days"
                   onClick={() => {
                     setPicked(null);
-                    for (const person of CREW) {
-                      if ((state.roster[person.id] ?? []).some((at) => at !== person.home)) {
-                        play({ type: "assign", personId: person.id, day: "week", stationId: person.home });
-                      }
-                    }
+                    playAll(
+                      CREW.filter((person) => (state.roster[person.id] ?? []).some((at) => at !== person.home)).map((person) => ({
+                        type: "assign" as const,
+                        personId: person.id,
+                        day: "week" as const,
+                        stationId: person.home
+                      }))
+                    );
                   }}
                 >
                   Everyone back to their own station
@@ -1411,10 +1799,13 @@ export function App() {
               )}
 
               <SecondMachine
+                ask={spareAsk}
                 at={state.secondMachine ?? null}
                 canEdit={planning}
                 onChange={(stationId) => play({ type: "machine", stationId })}
               />
+
+              <Training state={state} canEdit={planning} onTrain={(personId, stationId) => play({ type: "train", personId, stationId })} />
 
               <h2 className="sec">Hours at each station</h2>
               <p className="sec-note">Each day: hours of work, out of the hours someone is there.</p>
@@ -1425,7 +1816,7 @@ export function App() {
                   <button
                     key={row.stationId}
                     className={`cap ${full ? "full" : ""}`}
-                    data-tip={`${placeName(row.stationId)}: work for ${Math.round(row.booked)} of the ${Math.round(row.hours)} hours someone is there. ${Math.round(row.later)} hours of work do not fit this week.`}
+                    data-tip={`${placeName(row.stationId)}: work for ${Math.round(row.booked)} of the ${Math.round(row.hours)} hours someone is there.${row.later > 0.5 ? ` ${duration(Math.round(row.later))} more of its work comes after this week.` : ""}`}
                     onClick={() => floor.current?.focus(row.stationId)}
                   >
                     <span className="cap-name">
@@ -1450,8 +1841,12 @@ export function App() {
                             }}
                             data-tip={
                               day.hours === 0
-                                ? `${DAY_LETTER[index]}: nobody is at the ${placeName(row.stationId)}, so it makes nothing.`
-                                : `${DAY_LETTER[index]}: ${duration(day.booked)} of work in the ${duration(day.hours)} someone is there.`
+                                ? brokenOn(row.stationId, index)
+                                  ? `${DAY_LETTER[index]}: the ${placeName(row.stationId)} is broken, so it makes nothing.`
+                                  : `${DAY_LETTER[index]}: nobody is at the ${placeName(row.stationId)}, so it makes nothing.`
+                                : day.booked < 0.01
+                                  ? `${DAY_LETTER[index]}: no work for the ${duration(day.hours)} someone is there.`
+                                  : `${DAY_LETTER[index]}: ${duration(day.booked)} of work in the ${duration(day.hours)} someone is there.`
                             }
                           >
                             <i>
@@ -1467,7 +1862,7 @@ export function App() {
                       {row.hours === 0
                         ? "Nobody is assigned here this week"
                         : row.later > 0.5
-                          ? `${duration(Math.round(row.later))} of work does not fit this week`
+                          ? `${duration(Math.round(row.later))} more comes after this week`
                           : used < 0.05
                             ? "No work for it this week"
                             : "All its work fits this week"}
@@ -1492,7 +1887,7 @@ export function App() {
                 className={`row job ${job.deadlineType === "ASAP" ? "rush" : ""} ${glow(job.id)} ${linkedJobs.includes(job.id) ? "linked" : ""} ${
                   jobDrag && jobDrag !== job.id && jobOver === job.id ? "drop" : ""
                 } ${jobDrag === job.id ? "lifted" : ""}`}
-                data-tip={planning ? "Click to see its stations, or drag it onto a job due the same day to go before it." : "Click to see its stations."}
+                data-tip={planning ? "Click to see its stations, or drag it onto a job due the same day to go just before it." : "Click to see its stations."}
                 draggable={planning}
                 onDragStart={(event) => {
                   event.dataTransfer.setData("text/plain", job.id);
@@ -1625,6 +2020,7 @@ export function App() {
       </aside>
 
       <aside className="rail left paper" {...away(mode === "plan" || !panels)}>
+        {mode !== "plan" && callCard}
         <div className="rail-head">
           <h1>{told ? `Week ${told.week + 1}, as it happens` : "The week"}</h1>
           {!playing && <p>Click a line to watch it happen.</p>}
@@ -1701,7 +2097,7 @@ export function App() {
                   <time>
                     {dayLabel(msToDay(beat.at)).slice(0, 3)}
                     <br />
-                    {clockOf(beat.at)}
+                    {told && beat.at === told.start ? "start" : clockOf(beat.at)}
                   </time>
                   <h3>{beat.title}</h3>
                   {beat.amount !== 0 ? (
@@ -1811,7 +2207,7 @@ export function App() {
               <section>
                 <h3>What it changed</h3>
                 <ul className="effects">
-                  {step.said.effects.map((effect, i) => (
+                  {(allEffects ? step.said.effects : step.said.effects.slice(0, SHORT_EFFECTS)).map((effect, i) => (
                     <li key={i} className={effect.tone} style={{ animationDelay: `${0.08 + i * 0.05}s` }}>
                       <i>{effect.tone === "good" ? <IconCheck /> : effect.tone === "bad" ? <IconAlert /> : <IconDot />}</i>
                       <span>{effect.label}</span>
@@ -1822,6 +2218,11 @@ export function App() {
                     </li>
                   ))}
                 </ul>
+                {step.said.effects.length > SHORT_EFFECTS && (
+                  <button className="act more" aria-expanded={allEffects} onClick={() => setAllEffects(!allEffects)}>
+                    {allEffects ? "Show less" : `Show ${step.said.effects.length - SHORT_EFFECTS} more`}
+                  </button>
+                )}
               </section>
               {step.said.lesson && (
                 <section className="why">
@@ -1847,7 +2248,7 @@ export function App() {
         </section>
         <div className="dockbar paper">
           <div className="tokens">
-            <small data-tip="Drag a shift onto a station, or click a station’s name on the floor">Overtime</small>
+            <small data-tip="Drag a shift onto a station, or click a station’s name in the bar at the top">Overtime</small>
             <span className="token" data-tip="Drag onto a station: it also opens on Saturday this week" {...drag("shift", "saturday")}>
               <IconGrip />
               Saturday <b>{money(OVERTIME_FEE.saturday)}</b>
@@ -1887,6 +2288,26 @@ export function App() {
         </div>
       </footer>
 
+      {stopped && playing && before && status && (
+        <StopClock
+          weekStart={before}
+          at={status.t}
+          left={stops}
+          clock={`${dayLabel(msToDay(status.t))} · ${clockOf(Math.floor(status.t / 900_000) * 900_000)}`}
+          nameOf={itemName}
+          onUse={useStop}
+          onClose={() => {
+            setStopped(false);
+            setPaused(false);
+          }}
+        />
+      )}
+      {stopSaid && playing && !stopped && (
+        <p key={stopSaid.title} className={`stop-said paper ${stopSaid.tone}`} role="status">
+          <b>{stopSaid.title}</b>
+          <span>{stopSaid.effect}</span>
+        </p>
+      )}
       <footer className="transport paper" {...away(mode !== "play")}>
         <button
           className="ib"
@@ -1957,10 +2378,13 @@ export function App() {
                           .map((open) => (
                             <b
                               key={`${slot.operationId}:${open.start}`}
-                              data-tip={`${slot.jobId} · ${slot.name} on the ${placeName(id)}, ${dayLabel(msToDay(slot.start)).slice(0, 3)} ${clockOf(slot.start)} to ${dayLabel(msToDay(slot.end)).slice(0, 3)} ${clockOf(slot.end)}`}
+                              data-tip={`${slot.jobId} · ${slot.name} on the ${placeName(id)}: ${dayLabel(msToDay(open.start)).slice(0, 3)} ${clockOf(Math.max(slot.start, open.start))} to ${clockOf(Math.min(slot.end, open.end))}, ${hours((Math.min(slot.end, open.end) - Math.max(slot.start, open.start)) / 3_600_000)}`}
                               style={{ ...place(Math.max(slot.start, open.start), Math.min(slot.end, open.end)), background: jobColor(slot.jobId) }}
                             >
-                              {slot.jobId}
+                              {/* Short enough to read on a one-day bar; the tip has the whole name. */}
+                              <span>{slot.jobId.replace(" job ", " ")}</span>
+                              {/* How long the station works on it that day. */}
+                              <em>{shortHours((Math.min(slot.end, open.end) - Math.max(slot.start, open.start)) / 3_600_000)}</em>
                             </b>
                           ))
                       )}
@@ -1988,17 +2412,138 @@ export function App() {
             </button>
           ))}
         </div>
+        <button
+          className="btn quiet big stopper"
+          disabled={!canStop}
+          data-tip={
+            stops === 0
+              ? "You have used all three stops this week."
+              : "Freeze the week and make one change: move a person, add a Saturday or rush a truck."
+          }
+          onClick={() => {
+            sound.play("stop");
+            setPaused(true);
+            setStopped(true);
+          }}
+        >
+          Stop the clock
+          <span className="stop-left">
+            {Array.from({ length: CLOCK_STOPS }, (_, index) => (
+              <i key={index} className={index < stops ? "on" : ""} />
+            ))}
+          </span>
+        </button>
         <button className="btn quiet big" data-tip="Stop watching and see what the week earned" onClick={() => setPlaying(null)}>
           Skip to result
         </button>
       </footer>
 
-      <p className="hint">Drag to look around · scroll to zoom · right-drag to move</p>
+      <p className="hint">Drag a person to another station · drag a cart onto another to go first</p>
 
-      <section className="result paper" role="dialog" aria-label="Week result" {...away(mode !== "debrief")}>
-        {report && (
+      <section className={`result ${over ? "paper" : "news"}`} role="dialog" aria-label="Week result" {...away(mode !== "debrief")}>
+        {report && !over && (
+          <Paper
+            key={report.week}
+            week={report.week + 1}
+            dateLabel={dayLabel(msToDay(report.end - 1))}
+            headline={verdict[0]?.title ?? report.headline}
+            standfirst={verdict[0]?.why ?? ""}
+            tone={verdict[0]?.tone === "good" ? "good" : verdict[0]?.tone === "bad" ? "bad" : "plain"}
+            cash={{ before: report.cashBefore, after: report.cashAfter }}
+            goodwill={{ before: report.goodwillBefore, after: report.goodwillAfter }}
+            facts={paperFacts}
+            versus={versus}
+            quotes={paperQuotes}
+            actions={
+              <>
+                {over ? (
+                  <>
+                    <button
+                      className="btn quiet big"
+                      onClick={() => {
+                        void navigator.clipboard?.writeText(window.location.href);
+                      }}
+                    >
+                      Copy link
+                    </button>
+                    <button className="btn quiet big" onClick={() => newRun(state.seed)}>
+                      Replay seed {state.seed}
+                    </button>
+                    <button className="btn big" onClick={() => newRun(randomSeed())}>
+                      New run
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      className="btn quiet big"
+                      onClick={() => {
+                        setBefore(null);
+                        watch(report);
+                      }}
+                    >
+                      Watch again
+                    </button>
+                    <button
+                      className="btn big"
+                      onClick={() => {
+                        setTrail({ base: state, steps: [], at: 0 });
+                        setSaved({ state, view: "plan" });
+                      }}
+                    >
+                      Plan week {state.week + 1}
+                    </button>
+                  </>
+                )}
+              </>
+            }
+          >
+            <div className="verdict">
+              <h3>{over ? "What decided the last week" : "What decided this week"}</h3>
+              <ol>
+                {verdict.map((lesson, i) => (
+                  <li key={lesson.title} className={lesson.tone} style={{ animationDelay: `${0.25 + i * 0.12}s` }}>
+                    <i>{lesson.tone === "good" ? <IconCheck /> : lesson.tone === "note" ? <IconDot /> : <IconAlert />}</i>
+                    <b>{lesson.title}</b>
+                    <p>{lesson.why}</p>
+                    {lesson.next && (
+                      <p className="next">
+                        <span>{over ? "Next run" : "Next week"}</span>
+                        {lesson.next}
+                      </p>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            </div>
+            <div className="loads">
+              <h3>How busy each station was</h3>
+              {loads.map((load) => (
+                <div
+                  key={load.stationId}
+                  className={`load ${load.stationId === busiest.stationId && load.share >= 0.85 ? "tight" : ""}`}
+                  data-tip={`${placeName(load.stationId)} worked ${Math.round(load.busy)} of the ${Math.round(load.open)} hours it was open.`}
+                >
+                  <span>{placeName(load.stationId)}</span>
+                  <span className="gauge">
+                    <u style={{ transform: `scaleX(${debrief ? load.share.toFixed(3) : 0})` }} />
+                  </span>
+                  <span className="num">{Math.round(load.share * 100)}%</span>
+                </div>
+              ))}
+              <p>
+                {busiest.share >= 0.85
+                  ? `The ${placeName(busiest.stationId)} was full all week. It is what slows the whole shop down. Extra hours help there and nowhere else.`
+                  : busiest.share > 0
+                    ? "No station was full, so a lack of hours is not what held work back this week."
+                    : "Nothing was made. Press Start job on MAKE tickets."}
+              </p>
+            </div>
+          </Paper>
+        )}
+        {report && over && (
           <>
-            {state.phase === "over" ? (
+            {over ? (
               <>
                 <div className="stars" aria-label={`${won} of 3 stars`}>
                   {[0, 1, 2].map((i) => (
@@ -2039,7 +2584,7 @@ export function App() {
               </div>
             </div>
             <div className="verdict">
-              <h3>{state.phase === "over" ? "What decided the last week" : "What decided this week"}</h3>
+              <h3>{over ? "What decided the last week" : "What decided this week"}</h3>
               <ol>
                 {verdict.map((lesson, i) => (
                   <li key={lesson.title} className={lesson.tone} style={{ animationDelay: `${0.25 + i * 0.12}s` }}>
@@ -2048,7 +2593,7 @@ export function App() {
                     <p>{lesson.why}</p>
                     {lesson.next && (
                       <p className="next">
-                        <span>{state.phase === "over" ? "Next run" : "Next week"}</span>
+                        <span>{over ? "Next run" : "Next week"}</span>
                         {lesson.next}
                       </p>
                     )}
@@ -2080,7 +2625,7 @@ export function App() {
               </p>
             </div>
             <div className="actions">
-              {state.phase === "over" ? (
+              {over ? (
                 <>
                   <button
                     className="btn quiet big"
@@ -2112,6 +2657,7 @@ export function App() {
                     className="btn big"
                     onClick={() => {
                       setTrail({ base: state, steps: [], at: 0 });
+                      setMonday(state);
                       setSaved({ state, view: "plan" });
                     }}
                   >
@@ -2173,7 +2719,7 @@ export function App() {
               <section className="product-left">
                 <BikeDrawing cargo={page.itemId === "cargo-bike"} />
                 <dl className="facts">
-                  <div data-tip="What a customer pays for one, before any late fee">
+                  <div data-tip="The list price of one. A customer who wants it sooner pays more, and a late day takes 10% off.">
                     <dt>Sells for <i className="info" aria-hidden="true">i</i></dt>
                     <dd className="num">{money(page.price)}</dd>
                   </div>
@@ -2243,7 +2789,7 @@ export function App() {
                     ))}
                     <tr>
                       <td>Shipping</td>
-                      <td>Leaves on the due day</td>
+                      <td>Leaves the day the bikes are ready</td>
                       <td className="num">{SHIPPING_DAYS === 0 ? <span className="same">Same day</span> : <Days value={SHIPPING_DAYS} />}</td>
                     </tr>
                   </tbody>

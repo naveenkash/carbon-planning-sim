@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { MACHINE_RENT } from "../game/economy.ts";
 import { STATION_NAME, STATIONS, type StationId } from "../game/world.ts";
 
@@ -9,16 +9,25 @@ import { STATION_NAME, STATIONS, type StationId } from "../game/world.ts";
  */
 export function SecondMachine({
   at,
+  ask,
   canEdit,
   onChange
 }: {
   at: StationId | null;
+  /** Goes up each time the empty bay on the floor is clicked: the choices open. */
+  ask: number;
   canEdit: boolean;
   onChange: (stationId: StationId | null) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const line = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (ask === 0 || !canEdit) return;
+    setOpen(true);
+    line.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [ask, canEdit]);
   return (
-    <div className={`reorder spare ${open ? "open" : ""}`}>
+    <div ref={line} className={`reorder spare ${open ? "open" : ""}`}>
       <div className="reorder-line">
         <span data-tip="The floor has one spare bay. A second machine there runs another job at the same time.">
           Second machine <b>{at ? STATION_NAME[at] : "None"}</b> <i className="info" aria-hidden="true">i</i>

@@ -63,6 +63,12 @@ const CREW_WEEK = [1, 2, 3, 4, 5, 6].map((dayOfWeek) => ({ dayOfWeek, startTime:
 export const SELLABLE = ["city-bike", "cargo-bike"] as const;
 export type SellableId = (typeof SELLABLE)[number];
 
+/**
+ * Raise this when the workshop's rules change in a way a saved run would not follow, such as a routing's times:
+ * a run saved under another number starts again instead of playing by the old rules.
+ */
+export const RULES_VERSION = 2;
+
 /** Stations where the machine's own cycle is as long as the hands-on work. */
 export const MACHINE_PACED: readonly StationId[] = ["saw", "paint"];
 

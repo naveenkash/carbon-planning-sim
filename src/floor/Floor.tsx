@@ -4,7 +4,17 @@ import { HOUR_MS } from "../game/dates.ts";
 import type { WeekReport } from "../game/types.ts";
 import type { BayStock } from "./bays.ts";
 import { type Frame, frameAt, lineUp, playRange, type StationState } from "./playback.ts";
-import { FloorScene } from "./Scene.ts";
+import { sound } from "../ui/sound.ts";
+import { FloorScene, type Held, type Under } from "./Scene.ts";
+
+export type { Held, Under };
+/** What the player can do with their hands on the floor, between weeks. */
+export type Hands = {
+  grab: (held: Held) => boolean;
+  over: (held: Held, under: Under | null) => boolean | null;
+  drop: (held: Held, under: Under | null) => boolean;
+  pick: (under: Under) => void;
+};
 
 const MODELS = `${import.meta.env.BASE_URL}models/`;
 /** Game hours that pass in one real second: while there is something to watch, and while there is not. */
@@ -32,8 +42,12 @@ export type FloorHandle = {
   focus: (stationId: string) => void;
   /** Sends rings out from a station or spot. */
   ping: (where: string, tone?: "good" | "bad" | "plain") => void;
+  /** Where a station or spot is on the page, or null when it is out of view. */
+  screenOf: (where: string) => { x: number; y: number } | null;
   /** The instants playback runs between, or null at rest. */
   range: () => { start: number; end: number } | null;
+  /** The station at a point of the page, or null when none is there. */
+  stationAt: (pageX: number, pageY: number) => string | null;
 };
 
 /** A job waiting on the floor before the week runs. */
@@ -60,8 +74,12 @@ type Props = {
   nameOf: (itemId: string) => string;
   speed: number;
   paused: boolean;
-  /** People at each station while nothing plays: the crew plan for Monday. */
-  crew: Record<string, number>;
+  /** Who is at each station while nothing plays, by name: the crew plan for Monday. */
+  crew: Record<string, string[]>;
+  /** Everyone in the crew, in a fixed order, so each keeps their own figure. */
+  cast: string[];
+  /** People and carts can be picked up while this is given. */
+  hands: Hands | null;
   /** The station whose second machine stands in the spare bay, if any. */
   second: string | null;
   /** Instants worth slowing down for, so each event can be read as it happens. Sorted. */
@@ -74,7 +92,7 @@ type Props = {
 
 /** The 3D workshop. It draws whatever `frameAt` says the floor looks like. */
 export const Floor = forwardRef<FloorHandle, Props>(function Floor(
-  { report, still, restDown, queued, stock, hotBay, onBay, onBayClick, crew, second, nameOf, speed, paused, slowAt, onTime, onDone, children },
+  { report, still, restDown, queued, stock, hotBay, onBay, onBayClick, crew, cast, second, hands, nameOf, speed, paused, slowAt, onTime, onDone, children },
   ref
 ) {
   const host = useRef<HTMLDivElement>(null);
@@ -99,8 +117,10 @@ export const Floor = forwardRef<FloorHandle, Props>(function Floor(
     paused,
     slowAt,
     crew,
+    cast,
     onTime,
     onDone,
+    hands,
     t: 0,
     pace: WATCH_PACE,
     done: true,
@@ -113,7 +133,9 @@ export const Floor = forwardRef<FloorHandle, Props>(function Floor(
   const before = useRef<readonly unknown[]>(shown);
   if (shown.some((value, index) => value !== before.current[index])) live.current.awake = performance.now() + SETTLE_MS;
   before.current = shown;
-  Object.assign(live.current, { still, restDown, queued, stock, hotBay, onBay, onBayClick, crew, nameOf, speed, paused, slowAt, onTime, onDone });
+  Object.assign(live.current, { still, restDown, queued, stock, hotBay, onBay, onBayClick, crew, cast, nameOf, speed, paused, slowAt, onTime, onDone, hands });
+  if (scene.current) scene.current.hands = hands !== null && report === null;
+  if (scene.current) scene.current.cast = cast;
   const wake = () => {
     live.current.awake = performance.now() + SETTLE_MS;
   };
@@ -149,6 +171,15 @@ export const Floor = forwardRef<FloorHandle, Props>(function Floor(
       },
       ping: (where, tone) => (wake(), scene.current?.ping(where, tone)),
       range: () => live.current.range,
+      stationAt: (pageX, pageY) => {
+        const box = host.current?.getBoundingClientRect();
+        return box ? (scene.current?.stationAt(pageX - box.left, pageY - box.top) ?? null) : null;
+      },
+      screenOf: (where) => {
+        const at = scene.current?.screenOf(where);
+        const box = host.current?.getBoundingClientRect();
+        return at && box ? { x: box.left + at.x, y: box.top + at.y } : null;
+      },
       home: () => (wake(), scene.current?.home()),
       warehouse: () => (wake(), scene.current?.warehouse()),
       focus: (stationId) => (wake(), scene.current?.focus(stationId))
@@ -168,8 +199,19 @@ export const Floor = forwardRef<FloorHandle, Props>(function Floor(
           return;
         }
         scene.current = opened;
+        // In development the scene can be reached from the console, to find where things are on screen.
+        if (import.meta.env.DEV) (window as unknown as { __floor?: FloorScene }).__floor = opened;
+        if (import.meta.env.DEV) (window as unknown as { __clock?: unknown }).__clock = live.current;
+        // The library itself, for the console's checks of what stands inside what.
+        if (import.meta.env.DEV) void import("three").then((three) => ((window as unknown as { __three?: unknown }).__three = three));
         opened.onBay = (itemId) => live.current.onBay(itemId);
         opened.onBayClick = (itemId) => live.current.onBayClick(itemId);
+        opened.hands = live.current.hands !== null && live.current.report === null;
+        opened.cast = live.current.cast;
+        opened.onGrab = (held) => live.current.hands?.grab(held) ?? false;
+        opened.onOver = (held, under) => live.current.hands?.over(held, under) ?? null;
+        opened.onDrop = (held, under) => live.current.hands?.drop(held, under) ?? false;
+        opened.onPick = (under) => live.current.hands?.pick(under);
         setReady(true);
         wake();
         let before = performance.now();
@@ -182,7 +224,10 @@ export const Floor = forwardRef<FloorHandle, Props>(function Floor(
           // Nothing on a still floor changes, so it is not drawn again until something does.
           const playing = now.report !== null && now.range !== null && !now.done && !now.paused;
           if (opened.busy) now.awake = Math.max(now.awake, time + SETTLE_MS);
-          if (!playing && time > now.awake) return;
+          if (!playing && time > now.awake) {
+            sound.hush();
+            return;
+          }
           let frame: Frame;
           if (now.report && now.range && !now.done) {
             if (!now.paused) {
@@ -204,6 +249,17 @@ export const Floor = forwardRef<FloorHandle, Props>(function Floor(
           } else {
             frame = atRest(now.still, opened, now.restDown, now.queued, now.crew);
           }
+          // The floor is heard as it is seen: each running machine, and a hum that grows as more of them run.
+          const runs = (id: string) => (frame.stations[id] === "running" || frame.stations[`${id}-2`] === "running" ? 1 : 0);
+          const heard = playing ? 1 : 0;
+          sound.setFloor({
+            saw: runs("saw") * heard,
+            welder: runs("welder") * heard,
+            paint: runs("paint") * heard,
+            bench: runs("bench") * heard,
+            busy: heard * (0.25 + 0.75 * (Object.values(frame.stations).filter((state) => state === "running").length / 4)),
+            night: frame.night
+          });
           opened.setStock(now.stock);
           opened.setHot(now.hotBay);
           opened.draw(frame, dt, now.snap);
@@ -255,8 +311,9 @@ function atRest(
   scene: FloorScene,
   down: string | null,
   queued: Queued[] | null,
-  crew: Record<string, number>
+  who: Record<string, string[]>
 ): Frame {
+  const crew = Object.fromEntries(Object.entries(who).map(([id, names]) => [id, names.length]));
   const stations: Record<string, StationState> = {};
   for (const id of Object.keys(scene.layout.stations)) stations[id] = id === down ? "down" : "idle";
   let actors = still
@@ -269,13 +326,14 @@ function atRest(
       const key = `job:${job.jobId}`;
       const spot = scene.layout.stations[job.stationId];
       const kept = left.get(key);
-      if (kept) return [kept];
+      // A cart last week left part-way through a step stays where it is: that step is the first thing this week.
+      if (kept && (kept.queue === job.stationId || !spot)) return [kept];
       if (!spot) return [];
       const prop = scene.layout.props.includes(job.itemId) ? job.itemId : "frame";
-      // New jobs stand behind what last week left there, in the order the station takes them.
+      // New jobs, and carts that were done at another station, stand behind what last week left here, in the order the station takes them.
       return [{ key, prop, x: spot.in[0], y: spot.in[1], alpha: 1, queue: job.stationId, rank: Number.MAX_SAFE_INTEGER - 1000 + index }];
     });
     lineUp(actors);
   }
-  return { stations, crew, actors, night: 0, hour: REST_HOUR };
+  return { stations, crew, who, actors, night: 0, hour: REST_HOUR };
 }

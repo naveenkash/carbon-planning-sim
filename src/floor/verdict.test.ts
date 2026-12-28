@@ -37,6 +37,31 @@ describe("weekVerdict", () => {
     expect(tight.next).toContain("held everything else up");
   });
 
+  it("advises a second person where the work is hand work, and a second machine where the machine sets the pace", () => {
+    const base = ran(releaseAllDue(newGame(7)));
+    const shipped = [{ orderId: "SO-T", customer: "Test Customer", itemId: "city-bike", quantity: 1, day: base.startDay, lateDays: 3, paid: 70 }];
+    const advice = (stationId: string) => {
+      const packed = base.openHours[stationId]!.map((open, i) => ({ ...base.slots[0]!, operationId: `full-${i}`, stationId, start: open.start, end: open.end }));
+      return weekVerdict({ ...base, slots: packed, shipped }, 0).find((lesson) => lesson.title.includes("late"))!.next;
+    };
+    expect(advice("welder")).toContain("put a second person on it");
+    expect(advice("bench")).toContain("put a second person on it");
+    expect(advice("saw")).toContain("rent a second machine for it");
+    expect(advice("saw")).not.toContain("second person");
+    expect(advice("paint")).toContain("rent a second machine for it");
+  });
+
+  it("says which made part a finished job waits for, once for one job and once for many", () => {
+    const names = (id: string) => ({ frame: "Frame", "cargo-box": "Cargo Box" })[id] ?? id;
+    const one = weekVerdict(quiet({ waiting: [{ jobId: "City Bike job 3", itemId: "frame" }] }), 0, false, 0, names);
+    expect(one.map((lesson) => lesson.title)).toContain("City Bike job 3 could not be finished: its Frame was not made yet");
+    const many = weekVerdict(quiet({ waiting: [{ jobId: "A", itemId: "frame" }, { jobId: "B", itemId: "frame" }, { jobId: "C", itemId: "cargo-box" }] }), 0, false, 0, names);
+    expect(many.map((lesson) => lesson.title)).toContain("3 jobs could not be finished: their Frame and Cargo Box were not made yet");
+    const same = weekVerdict(quiet({ waiting: [{ jobId: "A", itemId: "frame" }, { jobId: "B", itemId: "frame" }] }), 0, false, 0, names);
+    expect(same.map((lesson) => lesson.title)).toContain("2 jobs could not be finished: their Frame was not made yet");
+    expect(weekVerdict(quiet({}), 0).map((lesson) => lesson.title).join()).not.toContain("could not be finished");
+  });
+
   it("counts a station as empty only on days it had work to do", () => {
     const state = releaseAllDue(newGame(7));
     const off = applyMove(state, { type: "assign", personId: "asha", day: "week", stationId: null }).state;

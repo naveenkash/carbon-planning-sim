@@ -113,6 +113,10 @@ export type GameState = {
   overtime: Partial<Record<StationId, Overtime>>;
   /** The station that has a rented second machine, if any. It stays, and costs rent, until it is sent back. */
   secondMachine?: StationId | null;
+  /** Stations a person has learned in this run, on top of the ones they came with. */
+  skills?: Partial<Record<PersonId, StationId[]>>;
+  /** Training paid for this week. The person can work the station from next week. */
+  learning?: { personId: PersonId; stationId: StationId }[];
   /** The crew plan. It stays as the player left it from week to week. */
   roster: Roster;
   /** Jobs pushed to the front this week. */
@@ -159,6 +163,8 @@ export type Move =
   | { type: "assign"; personId: PersonId; day: number | "week"; stationId: Place | null }
   /** Rents a second machine for a station, or sends it back with null. There is room for one. */
   | { type: "machine"; stationId: StationId | null }
+  /** Pays to train a person on one more station. They can work it from next week. */
+  | { type: "train"; personId: PersonId; stationId: StationId }
   | { type: "call"; jobId: string; day: string | null };
 
 export type MoveResult = { state: GameState; refused?: string };

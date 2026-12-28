@@ -4,14 +4,16 @@ import { busyShop } from "./busy-shop.ts";
 import { describe, expect, it } from "vitest";
 import { scheduleScenario } from "../../engine/simulator.js";
 import { addDays, DAY_MS, HOUR_MS } from "./dates.ts";
-import { EXPEDITE_FEE, GOODWILL, OVERTIME_FEE, RUSH_FEE } from "./economy.ts";
+import { EXPEDITE_FEE, GOODWILL, OVERTIME_FEE, RUSH_FEE, TRAINING_FEE } from "./economy.ts";
 import {
+  abilitiesOf,
   advanceWeek,
   applyMove,
   crewAt,
   currentPlan,
   isAway,
   newGame,
+  placeJob,
   plannedCharges,
   releaseAllDue,
   staffedHours,
@@ -938,6 +940,86 @@ describe("deadline type and priority", () => {
     expect(weekSchedule(moved).jobs.find((job) => job.jobId === first)!.decidedBy).toBe("priority");
   });
 
+  describe("a job dropped on another", () => {
+    /** A shop whose jobs are all level: same deadline type, same due day, priority 3. */
+    const level = () => {
+      const base = releaseAllDue(busyShop(7));
+      const due = base.scenario.jobs[0]!.dueDate;
+      const state: GameState = { ...base, scenario: { ...base.scenario, jobs: base.scenario.jobs.map((job) => ({ ...job, dueDate: due, deadlineType: "Hard Deadline" as const, priority: 3 })) } };
+      return { state, queue: order(state) };
+    };
+    const drop = (state: GameState, moving: string, target: string) => {
+      const result = placeJob(state, moving, target);
+      if (!result || "refused" in result) throw new Error(result?.refused ?? "nothing to do");
+      return { moves: result.moves, state: result.moves.reduce((at, move) => applyMove(at, move).state, state) };
+    };
+
+    it("has at least four level jobs", () => {
+      expect(level().queue.length).toBeGreaterThanOrEqual(4);
+    });
+
+    it("goes just before it, and passes no job ahead of that one", () => {
+      const { state, queue } = level();
+      const [a, b, c, d] = queue as [string, string, string, string];
+      // the last of the four onto the third: the first two keep their places
+      expect(order(drop(state, d, c).state).slice(0, 4)).toEqual([a, b, d, c]);
+      // onto the second: only the first stays ahead
+      expect(order(drop(state, d, b).state).slice(0, 4)).toEqual([a, d, b, c]);
+      // onto the first: one number on the moved job is enough
+      const top = drop(state, d, a);
+      expect(order(top.state).slice(0, 4)).toEqual([d, a, b, c]);
+      expect(top.moves).toEqual([{ type: "priority", jobId: d, priority: 2 }]);
+    });
+
+    it("goes just after it when it was ahead of it", () => {
+      const { state, queue } = level();
+      const [a, b, c, d] = queue as [string, string, string, string];
+      expect(order(drop(state, a, b).state).slice(0, 4)).toEqual([b, a, c, d]);
+      expect(order(drop(state, a, c).state).slice(0, 4)).toEqual([b, c, a, d]);
+    });
+
+    it("keeps every job that was not between the two where it was", () => {
+      const { state, queue } = level();
+      for (const moving of queue.slice(0, 4))
+        for (const target of queue.slice(0, 4)) {
+          if (moving === target) continue;
+          const after = order(drop(state, moving, target).state);
+          const up = queue.indexOf(moving) > queue.indexOf(target);
+          const wanted = queue.filter((id) => id !== moving);
+          wanted.splice(wanted.indexOf(target) + (up ? 0 : 1), 0, moving);
+          expect(after, `${moving} onto ${target}`).toEqual(wanted);
+        }
+    });
+
+    it("dropped back the other way, gives the first order again", () => {
+      const { state, queue } = level();
+      const swapped = drop(state, queue[1]!, queue[0]!).state;
+      expect(order(swapped).slice(0, 2)).toEqual([queue[1], queue[0]]);
+      expect(order(drop(swapped, queue[1]!, queue[0]!).state)).toEqual(queue);
+    });
+
+    it("is refused between jobs that are not level, with the reason", () => {
+      const { state, queue } = level();
+      const other = applyMove(state, { type: "deadline", jobId: queue[0]!, deadlineType: "Soft Deadline" }).state;
+      expect(placeJob(other, queue[0]!, queue[1]!)).toMatchObject({ refused: expect.stringContaining("deadline type") });
+      const later = { ...state, scenario: { ...state.scenario, jobs: state.scenario.jobs.map((job) => (job.id === queue[0] ? { ...job, dueDate: addDays(job.dueDate!, 1) } : job)) } };
+      expect(placeJob(later, queue[0]!, queue[1]!)).toMatchObject({ refused: expect.stringContaining("not due the same day") });
+      expect(placeJob(state, queue[0]!, queue[0]!)).toBeNull();
+      expect(placeJob(state, "nothing", queue[0]!)).toBeNull();
+    });
+
+    it("is refused when no priority from 1 to 5 gives the place asked for", () => {
+      const { state, queue } = level();
+      const [a, b] = queue as [string, string];
+      // every job at priority 1: nothing can go before the first
+      const top = { ...state, scenario: { ...state.scenario, jobs: state.scenario.jobs.map((job) => ({ ...job, priority: 1 })) } };
+      const result = placeJob(top, b, a);
+      // the jobs behind can still step back, so the place is found by moving them
+      if (result && "moves" in result) expect(order(result.moves.reduce((at, move) => applyMove(at, move).state, top)).slice(0, 2)).toEqual([b, a]);
+      else expect(result).toMatchObject({ refused: expect.stringContaining("no priority") });
+    });
+  });
+
   it("starts a new job at priority 3, so it can move either way, and keeps priority between 1 and 5", () => {
     const { state, front } = two();
     expect(state.scenario.jobs.every((job) => job.priority === 3)).toBe(true);
@@ -1133,5 +1215,121 @@ describe("a second machine", () => {
     const open = weekSchedule(down).openHours;
     expect(open["welder-2"]!.filter((w) => w.start < weekSchedule(down).now + 2 * DAY_MS).length).toBe(2);
     expect(open.welder!.filter((w) => w.start < weekSchedule(down).now + 2 * DAY_MS).length).toBe(0);
+  });
+});
+
+describe("training", () => {
+  const train = (state: GameState, personId: "asha" | "bruno" | "chen" | "dara", stationId: "saw" | "welder" | "paint" | "bench") =>
+    applyMove(state, { type: "train", personId, stationId });
+  const put = (state: GameState, personId: "asha" | "bruno" | "chen" | "dara", stationId: Parameters<typeof crewAt>[1] | null) =>
+    applyMove(state, { type: "assign", personId, day: "week", stationId });
+  const fee = { label: "Training, Chen on the Assembly Bench", amount: -TRAINING_FEE };
+
+  it("a person in training cannot work the station this week, and can from next Monday", () => {
+    const learning = train(releaseAllDue(busyShop(7)), "chen", "bench").state;
+    expect(abilitiesOf(learning, "chen")).toEqual(["paint", "welder"]);
+    expect(put(learning, "chen", "bench").refused).toBe("Chen is not trained on the Assembly Bench.");
+    const next = advanceWeek(learning);
+    expect(abilitiesOf(next, "chen")).toEqual(["paint", "welder", "bench"]);
+    expect(next.learning).toEqual([]);
+    expect(put(next, "chen", "bench").refused).toBeUndefined();
+  });
+
+  it("Carbon's scheduler gives the trained person work at the new station, and none before the training", () => {
+    const alone = (state: GameState) => put(put(state, "dara", null).state, "asha", "saw").state;
+    const benchWork = (state: GameState) => weekSchedule(state).operations.filter((op) => op.workCenterId === "bench" && op.start !== null && op.start < weekSchedule(state).now + 5 * DAY_MS);
+    const next = releaseAllDue(advanceWeek(train(releaseAllDue(busyShop(7)), "chen", "bench").state));
+    // With Dara off the floor the bench has nobody, so it makes nothing this week.
+    expect(benchWork(alone(next))).toEqual([]);
+    const staffed = put(alone(next), "chen", "bench").state;
+    expect(benchWork(staffed).length).toBeGreaterThan(0);
+    // A step that runs into next week is finished by the bench's usual crew; this week it is Chen's alone.
+    const friday = weekSchedule(staffed).now + 5 * DAY_MS;
+    expect(benchWork(staffed).every((op) => op.operators.includes("chen"))).toBe(true);
+    expect(benchWork(staffed).filter((op) => op.end! <= friday).every((op) => op.operators.join() === "chen")).toBe(true);
+    // The same crew plan forced onto a run without the training gives Chen no bench work: the ability is what counts.
+    const untrained = releaseAllDue(advanceWeek(releaseAllDue(busyShop(7))));
+    const forced: GameState = { ...alone(untrained), roster: { ...alone(untrained).roster, chen: ["bench", "bench", "bench", "bench", "bench"] } };
+    expect(benchWork(forced).some((op) => op.operators.includes("chen"))).toBe(false);
+  });
+
+  it("charges the fee once, in the week the training is paid for", () => {
+    const learning = train(newGame(7), "chen", "bench").state;
+    expect(plannedCharges(learning)).toEqual([fee]);
+    const next = advanceWeek(learning);
+    expect(next.history[0]!.charges.filter((charge) => charge.label.startsWith("Training"))).toEqual([fee]);
+    expect(next.cash).toBe(advanceWeek(newGame(7)).cash - TRAINING_FEE);
+    expect(plannedCharges(next)).toEqual([]);
+    expect(advanceWeek(next).history[1]!.charges.some((charge) => charge.label.startsWith("Training"))).toBe(false);
+  });
+
+  it("refuses a station the person can already work, one they are already learning, and one they learned before", () => {
+    const state = newGame(7);
+    expect(train(state, "chen", "paint").refused).toBe("Chen is already trained on the Paint Booth.");
+    expect(train(state, "chen", "welder").refused).toBe("Chen is already trained on the Welder.");
+    const learning = train(state, "chen", "bench").state;
+    expect(train(learning, "chen", "bench").refused).toBe("Chen is already learning the Assembly Bench.");
+    expect(train(advanceWeek(learning), "chen", "bench").refused).toBe("Chen is already trained on the Assembly Bench.");
+    expect(applyMove(state, { type: "train", personId: "chen", stationId: "lathe" as never }).refused).toBe("There is no such station.");
+    expect(applyMove(state, { type: "train", personId: "eve" as never, stationId: "saw" }).refused).toBe("There is no such person.");
+    // Somebody else may learn the same station, and one person may learn two.
+    expect(train(learning, "bruno", "bench").refused).toBeUndefined();
+    expect(plannedCharges(train(learning, "chen", "saw").state)).toHaveLength(2);
+  });
+
+  it("keeps what was learned for the rest of the run, and adds to it", () => {
+    let state = advanceWeek(train(newGame(7), "chen", "bench").state);
+    state = advanceWeek(train(state, "chen", "saw").state);
+    state = advanceWeek(state);
+    expect(abilitiesOf(state, "chen")).toEqual(["paint", "welder", "bench", "saw"]);
+    expect(abilitiesOf(state, "dara")).toEqual(["bench", "paint"]);
+  });
+
+  it("a second machine takes the same training as the first, learned or not", () => {
+    const trained = advanceWeek(train(newGame(7), "chen", "bench").state);
+    const rented = applyMove(trained, { type: "machine", stationId: "bench" }).state;
+    expect(put(rented, "chen", "bench-2").refused).toBeUndefined();
+    expect(put(rented, "bruno", "bench-2").refused).toBe("Bruno is not trained on the Assembly Bench.");
+  });
+
+  it("a run with no training is the run it was before: no new field appears in its state", () => {
+    const next = advanceWeek(releaseAllDue(newGame(7)));
+    expect("skills" in next).toBe(false);
+    expect("learning" in next).toBe(false);
+    expect(weekScenario(next).people).toBe(next.scenario.people);
+  });
+});
+
+describe("a step the week ends on", () => {
+  // Routing times are whole quarter hours. A step carried over must stay on them: a share of the pieces
+  // that counted setup as work once left 2 hr 27 min of a 3 hr remainder, and clock times such as 11:58.
+  it("leaves whole quarter hours for next week, and every step still ends on a quarter hour", () => {
+    let carried = 0;
+    for (let seed = 1; seed <= 6; seed++) {
+      let state = newGame(seed);
+      for (let week = 0; week < RUN_WEEKS && state.phase === "planning"; week++) {
+        state = releaseAllDue(state);
+        const before = weekSchedule(state);
+        const next = advanceWeek(state);
+        const report = next.history.at(-1)!;
+        for (const slot of report.slots.filter((entry) => entry.finished)) {
+          expect((slot.end / 60_000) % 15, `seed ${seed} week ${week} ${slot.operationId} ends on a quarter hour`).toBe(0);
+        }
+        if (next.phase === "planning") {
+          const after = weekSchedule(next);
+          for (const slot of report.slots.filter((entry) => !entry.finished)) {
+            const was = before.operations.find((op) => op.id === slot.operationId)!;
+            const now = after.operations.find((op) => op.id === slot.operationId);
+            if (!now) continue;
+            carried++;
+            const label = `seed ${seed} week ${week} ${slot.operationId}`;
+            expect(Math.abs(now.durationHours * 4 - Math.round(now.durationHours * 4)), label).toBeLessThan(1e-6);
+            expect(now.durationHours, label).toBeLessThanOrEqual(was.durationHours + 1e-9);
+          }
+        }
+        state = next;
+      }
+    }
+    expect(carried).toBeGreaterThan(10);
   });
 });

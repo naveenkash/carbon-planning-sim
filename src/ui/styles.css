@@ -144,6 +144,7 @@ button:disabled { cursor: default; }
 }
 .dropzone span { padding: 9px 16px; border-radius: 8px; background: var(--night); color: #f3f1ea; font-size: 13px; font-weight: 600; transition: scale 0.3s var(--ease), background-color 0.25s; }
 .dragging-release .dropzone { pointer-events: auto; opacity: 1; border-color: rgba(255, 255, 255, 0.75); background: rgba(255, 255, 255, 0.06); }
+.dragging-shift .dropzone { pointer-events: auto; opacity: 1; align-items: start; padding-top: 14px; }
 .dragging-release .dropzone.over { background: rgba(226, 83, 10, 0.2); border-color: var(--accent); }
 .dragging-release .dropzone.over span { background: var(--accent); scale: 1.08; }
 
@@ -214,6 +215,7 @@ button:disabled { cursor: default; }
 .cell:active:not(:disabled) { scale: 0.96; }
 .cell.off { background: transparent; color: var(--ink-3); box-shadow: inset 0 0 0 1px var(--rule-2); border-style: dashed; }
 .cell.away { background: repeating-linear-gradient(135deg, var(--paper-2) 0 4px, var(--paper-3) 4px 8px); color: var(--bad); box-shadow: inset 0 0 0 1px var(--rule-2); cursor: not-allowed; }
+.cell.broken { background-image: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.3) 0 4px, transparent 4px 8px); }
 .cell.picked { box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--ink); }
 .chooser { display: grid; grid-template-rows: 1fr; transition: grid-template-rows 0.4s var(--ease), opacity 0.3s; }
 .chooser[inert] { grid-template-rows: 0fr; opacity: 0; }
@@ -426,7 +428,7 @@ button:disabled { cursor: default; }
 .speeds button.on { background: var(--paper); color: var(--ink); box-shadow: 0 1px 2px rgba(10, 12, 16, 0.2); }
 
 .hint { position: absolute; left: 50%; top: calc(var(--bar) + var(--edge) * 2 + 62px); translate: -50% 0; padding: 6px 12px; border-radius: 8px; background: var(--night); color: #d9d6cd; font-size: 12px; pointer-events: none; z-index: 2; transition: opacity 0.8s var(--ease); animation: fade-in 1s 1.2s var(--ease) both; }
-.floor[data-moved="true"] ~ .hint, .is-debrief .hint, .is-play .hint { opacity: 0; }
+.floor[data-carried="true"] ~ .hint, .is-debrief .hint, .is-play .hint { opacity: 0; }
 @keyframes fade-in { from { opacity: 0; } }
 
 /* ---------- the result ---------- */
@@ -789,3 +791,25 @@ button:disabled { cursor: default; }
 /* A small i beside plain text that has more to say on hover. Buttons do not get one: they already look pressable. */
 .info { display: inline-grid; place-items: center; width: 13px; height: 13px; margin-left: 2px; border-radius: 50%; box-shadow: inset 0 0 0 1px currentColor; font: italic 700 9px/1 Georgia, serif; letter-spacing: 0; text-transform: none; opacity: 0.55; vertical-align: 0.08em; cursor: help; transition: opacity 0.2s var(--ease); }
 [data-tip]:hover .info { opacity: 1; }
+.btn:disabled { opacity: 0.4; }
+
+/* The week's result as a front page: the page brings its own paper, so the panel is only its place. */
+.result.news { padding: 0; background: none; box-shadow: none; display: block; overflow: visible; max-height: none; width: 400px; }
+
+/* A customer's face before their name, and how far they trust you after it. */
+.who-orders { display: inline-flex; align-items: center; gap: 6px; }
+
+/* Coins in flight between the floor and the cash counter. */
+.coin { position: fixed; left: -6px; top: -6px; width: 12px; height: 12px; border-radius: 50%; z-index: 30; pointer-events: none; background: radial-gradient(circle at 35% 30%, #ffe9a6, #f2b824 55%, #c98a0a); box-shadow: 0 0 0 1px rgba(120, 78, 0, 0.45), 0 3px 8px -2px rgba(0, 0, 0, 0.45); will-change: transform; }
+.coin.out { background: radial-gradient(circle at 35% 30%, #f4d9d4, #d9675b 55%, #a8382c); box-shadow: 0 0 0 1px rgba(110, 30, 22, 0.45), 0 3px 8px -2px rgba(0, 0, 0, 0.45); }
+
+.line .who-orders + .num { align-self: center; }
+.who small { white-space: normal; line-height: 1.25; }
+.row .line .sub.trust { display: flex; align-items: center; justify-content: space-between; width: 100%; }
+.who-orders { min-width: 0; }
+.act.more { margin-top: 6px; font-size: 12px; }
+.trust-dots { display: inline-flex; align-items: center; gap: 6px; }
+.trust-dots small { font-size: 11px; font-weight: 500; color: var(--ink-3); }
+.lane b { display: flex; gap: 4px; padding-right: 3px; }
+.lane b span { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.lane b em { flex: none; font-style: normal; font-weight: 500; opacity: 0.85; }

@@ -25,7 +25,7 @@ const RULE_TIP: Record<ScenarioPolicy["reorderingPolicy"], string> = {
   "Demand-Based Reorder": "Carbon orders what orders and jobs ask for, in time for the day they need it.",
   "Fixed Reorder Quantity": "When the shelf will fall below a level, Carbon orders the same amount every time.",
   "Maximum Quantity": "When the shelf will fall below a level, Carbon fills it back up to a maximum.",
-  "Manual Reorder": "Carbon writes no ticket for this item. You order it yourself."
+  "Manual Reorder": "Carbon writes no ticket for this item, so nothing is ordered until you pick another rule."
 };
 const FIELD_TIP: Record<NumberKey, string> = {
   demandAccumulationSafetyStock: "Extra units kept on the shelf in case a truck is late.",

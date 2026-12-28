@@ -2,7 +2,7 @@
 // The week's result, told as causes: what the player did or left undone, what it
 // led to, and what to try next. It reads the week's report; it decides nothing.
 import type { WeekReport } from "../game/types.ts";
-import { placeName } from "../game/world.ts";
+import { baseOf, MACHINE_PACED, placeName } from "../game/world.ts";
 import { stationLoads } from "./story.ts";
 
 export type Lesson = {
@@ -38,7 +38,17 @@ const sumOf = (report: WeekReport, match: (label: string) => boolean) =>
  * `closed` says the run ended with this week, when every unkept promise is counted.
  * `pastDue` is how many open orders are past their due day as the next week starts.
  */
-export function weekVerdict(report: WeekReport, leftUnreleased: number, closed = false, pastDue = 0): Lesson[] {
+/** What gets more out of a full station besides longer hours: hands where the work is hand work, a machine where the machine sets the pace. */
+const moreHands = (stationId: string) =>
+  (MACHINE_PACED as readonly string[]).includes(baseOf(stationId)) ? "rent a second machine for it" : "put a second person on it";
+
+export function weekVerdict(
+  report: WeekReport,
+  leftUnreleased: number,
+  closed = false,
+  pastDue = 0,
+  nameOf: (itemId: string) => string = (id) => id
+): Lesson[] {
   const loads = stationLoads(report);
   const full = loads.filter((load) => load.share >= FULL).sort((a, b) => b.share - a.share)[0];
   const bad: Lesson[] = [];
@@ -46,7 +56,7 @@ export function weekVerdict(report: WeekReport, leftUnreleased: number, closed =
 
   // What to do about work that ran late depends on whether a station was out of hours.
   const lateAdvice = full
-    ? `The ${stationName(full.stationId)} worked ${Math.round(full.share * 100)}% of its open hours, so it held everything else up. Add a Saturday or evenings there, or put a second person on it.`
+    ? `The ${stationName(full.stationId)} worked ${Math.round(full.share * 100)}% of its open hours, so it held everything else up. Add a Saturday or evenings there, or ${moreHands(full.stationId)}.`
     : "No station was full, so hours were not the problem: the work started too late. Start each job in the week its ticket says “Do it now”.";
 
   const late = report.shipped.filter((order) => order.lateDays > 0);
@@ -100,6 +110,22 @@ export function weekVerdict(report: WeekReport, leftUnreleased: number, closed =
       why: "A job reached a step that needs a part, and the part was not on the shelf. The shop paid a premium to get it the same day.",
       next: "Press “Order parts” in the week the ticket says “Do it now”. If a truck lands after its job starts, pay the smaller fee to bring it in sooner.",
       amount: freight
+    });
+  }
+
+  // A job whose own hours are done cannot be finished without the part the shop makes for it.
+  // Its station was busy with it all the same, so this explains a full station better than its hours do.
+  if (report.waiting.length > 0) {
+    const parts = [...new Set(report.waiting.map((stuck) => nameOf(stuck.itemId)))];
+    bad.push({
+      tone: "bad",
+      title:
+        report.waiting.length === 1
+          ? `${report.waiting[0]!.jobId} could not be finished: its ${parts[0]} was not made yet`
+          : `${report.waiting.length} jobs could not be finished: their ${parts.join(" and ")} ${parts.length === 1 ? "was" : "were"} not made yet`,
+      why: "A job that uses a part made here can only be finished after that part's own job is. Until then its work stands on the floor and nothing ships.",
+      next: "Start the ticket for the made part first. Each ticket says what it is for, so you can see which job waits on it.",
+      amount: 0
     });
   }
 
@@ -173,7 +199,6 @@ export function weekVerdict(report: WeekReport, leftUnreleased: number, closed =
 
   // The costliest faults first; a fault with no price keeps the order it was found in.
   bad.sort((a, b) => a.amount - b.amount);
-  bad.sort((a, b) => a.amount - b.amount);
   // An idle floor explains everything else, so it leads.
   if (report.slots.length === 0) {
     bad.unshift({
@@ -193,7 +218,7 @@ export function weekVerdict(report: WeekReport, leftUnreleased: number, closed =
       tone: "note",
       title: `The ${stationName(full.stationId)} had no hours to spare`,
       why: `It worked ${Math.round(full.share * 100)}% of its open hours${behind > 0 ? `, and ${count(behind, "job is", "jobs are")} still waiting on the floor` : ""}. The whole shop ships only as fast as this station works.`,
-      next: "Work that does not fit rolls into the next week and ships late. Add a Saturday or evenings there, or a second person, before that happens.",
+      next: `Work that does not fit rolls into the next week and ships late. Add a Saturday or evenings there, or ${moreHands(full.stationId)}, before that happens.`,
       amount: 0
     });
   }

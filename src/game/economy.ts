@@ -18,6 +18,8 @@ export const EXPEDITE_FEE = 140;
 /** A week's rent for a second machine. */
 export const MACHINE_RENT = 200;
 export const RUSH_FEE = 60;
+/** What it costs to train one person on one more station. */
+export const TRAINING_FEE = 250;
 
 export const GOODWILL = {
   onTime: 2,

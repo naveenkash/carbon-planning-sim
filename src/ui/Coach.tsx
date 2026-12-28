@@ -60,7 +60,7 @@ export const COACH: CoachStep[] = [
     id: "order-parts",
     when: "plan",
     title: "Parts come later",
-    body: "This week the shelf has every part the job needs, so there is nothing to buy. When a part runs low, a BUY ticket shows up here: press Order parts on it.",
+    body: "A job uses parts from the shelf. When a part will run short, a BUY ticket shows up here: press Order parts on it. In the first week the shelf has all it needs.",
     why: "A job cannot finish without its parts. A BUY ticket puts a truck on the way; it lands on the day shown under “Trucks on the way”.",
     task: false
   },
@@ -84,7 +84,7 @@ export const COACH: CoachStep[] = [
     id: "run",
     when: "plan",
     title: "Run the week",
-    body: "Release the other tickets marked “Release now” if you like, then press Run the week.",
+    body: "Do the other tickets marked “Do it now” if you like, then press Run the week.",
     why: "Carbon’s scheduler now places every job step on its station, hour by hour. A week that has run cannot be undone.",
     task: true
   },
@@ -119,10 +119,10 @@ export function Coach({ at, done, onNext, onBack, onClose }: Props) {
   const step = COACH[at]!;
   const last = at === COACH.length - 1;
   return (
-    <section className={`guide coach paper ${done ? "done" : ""}`} role="dialog" aria-label="First week tour">
+    <section className={`guide coach paper ${done ? "done" : ""}`} role="dialog" aria-label="How to play tour">
       <div className="coach-head">
         <span className="verb">
-          First week · step {at + 1} of {COACH.length}
+          How to play · step {at + 1} of {COACH.length}
         </span>
         <div className="coach-dots" aria-hidden="true">
           {COACH.map((entry, i) => (

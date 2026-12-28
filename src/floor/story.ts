@@ -24,6 +24,12 @@ export type Beat = {
   minor: boolean;
 };
 
+/**
+ * A change the player made with the clock stopped, and when. One that costs money names its charge,
+ * so the line the charge gives is told at that time; one that costs nothing brings its own line.
+ */
+export type Midweek = { at: number; charge?: string; title?: string; where?: string | null };
+
 const RECEIPT_HOUR = 10.5;
 const SHIP_HOUR = 13;
 const station = (id: string) => placeName(id);
@@ -33,7 +39,7 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
  * The beats of one week, in the order they happen.
  * @param nameOf - what to call an item.
  */
-export function weekStory(report: WeekReport, nameOf: (itemId: string) => string = (id) => id): Beat[] {
+export function weekStory(report: WeekReport, nameOf: (itemId: string) => string = (id) => id, midweek: Midweek[] = []): Beat[] {
   const { start, end } = playRange(report);
   const beats: Omit<Beat, "key">[] = [];
   const add = (beat: Partial<Beat> & { at: number; title: string }) =>
@@ -54,10 +60,12 @@ export function weekStory(report: WeekReport, nameOf: (itemId: string) => string
     const expedite = /^Sooner delivery of (\S+)$/.exec(charge.label);
     if (!shift && !rush && !expedite) continue;
     left.splice(left.indexOf(charge), 1);
+    // A move made on Monday's plan opens the week. One made with the clock stopped is told when it was made.
+    const at = midweek.find((move) => move.charge === charge.label)?.at ?? start;
     if (shift) {
       const id = Object.keys(STATION_NAME).find((key) => STATION_NAME[key as StationId] === shift[2]) ?? null;
       add({
-        at: start,
+        at,
         title: `${shift[1]} shift booked at the ${shift[2]}`,
         detail: `Your move. The ${shift[2]} is open longer this week.`,
         where: id,
@@ -65,7 +73,7 @@ export function weekStory(report: WeekReport, nameOf: (itemId: string) => string
       });
     } else if (rush) {
       add({
-        at: start,
+        at,
         title: `${rush[1]} is ASAP`,
         detail: "Your move. It goes ahead of every job with a date at each station.",
         where: firstStation(rush[1]!),
@@ -73,9 +81,9 @@ export function weekStory(report: WeekReport, nameOf: (itemId: string) => string
       });
     } else if (expedite) {
       add({
-        at: start,
-        title: `${expedite[1]} pulled in`,
-        detail: "Your move. The supplier ships it a week sooner.",
+        at,
+        title: `${expedite[1]} comes sooner`,
+        detail: "Your move. The supplier brings it up to a week sooner.",
         where: "dock",
         amount: charge.amount
       });
@@ -250,6 +258,10 @@ export function weekStory(report: WeekReport, nameOf: (itemId: string) => string
     add({ at: end, tone: charge.amount < 0 ? "bad" : "good", title: charge.label, where: null, amount: charge.amount });
   }
 
+  for (const move of midweek) {
+    if (move.charge === undefined && move.title) add({ at: move.at, title: move.title, detail: "Your move, with the clock stopped.", where: move.where ?? null });
+  }
+
   return beats
     .map((beat, index) => ({ ...beat, at: Math.min(end, Math.max(start, beat.at)), index }))
     .sort((a, b) => a.at - b.at || a.index - b.index)
@@ -277,6 +289,17 @@ export type StationNow = {
   /** The next job this station will take, when, and the station that job is at now (null: not on a station). */
   next: { jobId: string; at: number; from: string | null } | null;
 };
+
+/**
+ * How far through a step a station is at `t`, 0 to 1, counted in the hours it is open: a step that
+ * runs over a night is no further on in the morning than it was at closing time.
+ */
+export function workedShare(windows: { start: number; end: number }[], start: number, end: number, t: number): number {
+  const worked = (until: number) => windows.reduce((sum, open) => sum + Math.max(0, Math.min(open.end, until) - Math.max(open.start, start)), 0);
+  const whole = worked(end);
+  if (whole <= 0) return end > start ? Math.min(1, Math.max(0, (t - start) / (end - start))) : 0;
+  return Math.min(1, Math.max(0, worked(t) / whole));
+}
 
 /** What every station is doing at instant `t` of the week in `report`. */
 export function stationsAt(report: WeekReport, t: number): Record<string, StationNow> {
@@ -309,7 +332,7 @@ export function stationsAt(report: WeekReport, t: number): Record<string, Statio
       crew,
       jobId: slot?.jobId ?? null,
       step: slot?.name ?? null,
-      share: slot ? (t - slot.start) / (slot.end - slot.start) : 0,
+      share: slot ? workedShare(windows, slot.start, slot.end, t) : 0,
       waiting: [...new Set(waiting)],
       opensAt: down ? Math.max(report.down!.until, t) : open ? null : reopens,
       next: coming ? { jobId: coming.jobId, at: coming.start, from: busyAt?.stationId ?? null } : null
