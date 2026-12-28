@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { dayLabel } from "../../game/dates.ts";
 import { RUSH_FEE } from "../../game/economy.ts";
-import { DEADLINE_MEANS, DEADLINE_NAME } from "../../game/explain.ts";
+import { DEADLINE_MEANS, DEADLINE_NAME, orderFedBy } from "../../game/explain.ts";
 import { DEADLINE_TYPES, MAX_PRIORITY } from "../../game/game.ts";
 import { count, duration } from "../../game/words.ts";
 import { money, nth } from "../common/format.ts";
@@ -100,7 +100,16 @@ export function JobsTab() {
                 );
               })()}
             <div className="line">
-              <span className="meta">
+              <span
+                className="meta"
+                data-tip={(() => {
+                  if (!job.dueDate || job.deadlineType === "No Deadline") return undefined;
+                  const order = orderFedBy(state, job);
+                  return order
+                    ? `Carbon wants it finished the week before ${order.customer}’s order ships on ${dayLabel(order.promisedDate)}.`
+                    : "Carbon wants it finished the week before it is needed, so this date is earlier than the order’s.";
+                })()}
+              >
                 {/* A job with no deadline keeps its date in Carbon, but the date decides nothing, so it is not shown. */}
                 {job.deadlineType === "No Deadline"
                   ? DEADLINE_NAME[job.deadlineType]

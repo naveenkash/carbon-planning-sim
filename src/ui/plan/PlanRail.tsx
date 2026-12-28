@@ -3,6 +3,7 @@ import { away } from "../common/away.ts";
 import { useScreen } from "../screen/screen.tsx";
 import { JobsTab } from "./JobsTab.tsx";
 import { PeopleTab } from "./PeopleTab.tsx";
+import { PlannerTab } from "./PlannerTab.tsx";
 import { StockTab } from "./StockTab.tsx";
 import { TicketsTab } from "./TicketsTab.tsx";
 
@@ -38,7 +39,8 @@ export function PlanRail() {
                 "People",
                 shortOfCrew.length > 0 ? String(shortOfCrew.length) : null,
                 "Who works at which station each day. In Carbon: Planning, Resource Planning."
-              ]
+              ],
+              ["planner", "Planner", null, "The week the planner suggests, change by change, before you apply it."]
             ] as const
           ).map(([id, label, count, tip]) => (
             <button
@@ -61,6 +63,7 @@ export function PlanRail() {
         {planTab === "stock" && <StockTab />}
         {planTab === "people" && <PeopleTab />}
         {planTab === "jobs" && <JobsTab />}
+        {planTab === "planner" && <PlannerTab />}
       </div>
     </aside>
   );

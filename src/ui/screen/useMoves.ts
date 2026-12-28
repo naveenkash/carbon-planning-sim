@@ -103,6 +103,28 @@ export function useMoves(game: Game, data: PlanData, calls: CustomerCalls, view:
     },
     [state, planning]
   );
+  /**
+   * Plans the week again from its Monday with these moves and no others: the planner's suggestion, taken whole.
+   * Each move is a change in the list like any other, so it can be read and undone.
+   */
+  const planWith = useCallback(
+    (moves: Move[]) => {
+      if (!planning) return;
+      let at = trail.base;
+      const steps: Step[] = [];
+      for (const move of moves) {
+        const result = applyMove(at, move);
+        if (result.refused) continue;
+        steps.push({ move, said: explainMove(at, result.state, move), state: result.state });
+        at = result.state;
+      }
+      sound.play("page");
+      setRefused(null);
+      setTrail({ base: trail.base, steps, at: steps.length });
+      setSaved({ state: at, view: "plan" });
+    },
+    [trail.base, planning]
+  );
   /** Steps back or forward through this week's moves; the table and the floor follow. */
   const goTo = useCallback(
     (to: number) => {
@@ -263,6 +285,7 @@ export function useMoves(game: Game, data: PlanData, calls: CustomerCalls, view:
     hands,
     onDrop,
     placeBefore,
+    planWith,
     play,
     playAll,
     setShift,

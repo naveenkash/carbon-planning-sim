@@ -4,6 +4,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
+import { agentEndpoint } from "./server/dev.ts";
 
 // Carbon is a git submodule. Its planner and scheduler are read as source, under the names Carbon itself imports them by.
 const carbon = (path: string) => fileURLToPath(new URL(`./external/carbon/packages/${path}`, import.meta.url));
@@ -22,6 +23,7 @@ const SERVER_ONLY = /^(pg|pg-.*|kysely|@logtape\/.*|node:.*|fs|path|crypto|postg
 export default defineConfig({
   plugins: [
     react(),
+    agentEndpoint(),
     {
       name: "no-server-code",
       enforce: "pre",
@@ -44,5 +46,5 @@ export default defineConfig({
     ]
   },
   // The property tests play whole runs; on a busy machine one can pass the default five seconds.
-  test: { include: ["src/**/*.test.ts"], environment: "node", testTimeout: 30_000 }
+  test: { include: ["src/**/*.test.ts", "server/**/*.test.ts"], environment: "node", testTimeout: 30_000 }
 });

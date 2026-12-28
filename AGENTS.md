@@ -12,6 +12,8 @@ Each layer imports only from the ones above it in this list. The linter stops a 
 | Carbon | `external/carbon/` | A git submodule. Never edit it here. |
 | Engine | `src/engine/` | The simulator on Carbon's MRP and scheduler. The game sees it only through `@engine` (`api.d.ts`). |
 | Rules | `src/game/` | Moves, the week step, money, wording. Pure functions: no React, no three.js, no browser. |
+| Agent | `src/agent/` | The planning agent: what Claude is told, its tools, and the loop. No React, no browser, no API key. |
+| Server | `server/` | The agent's endpoint: who may ask, what one plan may cost, and the call to Claude. Nothing in `src/` imports it. |
 | Sound | `src/sound/` | Sounds made in the browser. |
 | Floor | `src/floor/` | What the floor shows at an instant (`playback.ts`, `story.ts`), and the three.js scene that draws it. |
 | Screen | `src/ui/` | React. Reads the rules and the floor; nothing imports it. |
@@ -32,8 +34,8 @@ Each layer imports only from the ones above it in this list. The linter stops a 
 - `App.tsx` lays out the screen. It holds no state.
 - State lives in `screen/`. `useScreenState()` runs once in `App` and calls one hook per subject, in this order:
   `useGame` (the run and its mode), `usePlanData` (what the plan holds), `useCustomerCalls`, `useView` (what is open
-  or pointed at), `useMoves` (the player's moves and undo), `usePlayback` (a week as it plays), `useResult`,
-  `useKeys`, `useTour`. A hook takes the hooks before it and never reads one that comes later.
+  or pointed at), `useMoves` (the player's moves and undo), `useAdvice` (the planner's suggested week),
+  `usePlayback` (a week as it plays), `useResult`, `useKeys`, `useTour`. A hook takes the hooks before it and never reads one that comes later.
 - Every other component reads what it needs with `useScreen()`. Do not pass screen state down as props, and do not
   add a second store. New state goes in the hook of its subject.
 - One component per file, named for what the player sees, in the folder of its part of the screen:
@@ -41,6 +43,43 @@ Each layer imports only from the ones above it in this list. The linter stops a 
   plays and its result), `dialogs/`, `common/` (small pieces used everywhere).
 - A component's stylesheet sits beside it. Shared styles are in `styles.css`.
 - Words the player reads are plain, short and one sentence in a tooltip. No floating labels over the 3D scene.
+
+## The planner (`src/game/advisor.ts`) and the gym (`scripts/gym/`)
+
+- `advise` gives the moves behind the Apply plan button. It is rules (`routine`) and then a search that keeps a
+  change only when the weeks ahead come out better with it. The screen runs it in `advice.worker.ts`, never on
+  the page's own thread.
+- The search plays the weeks ahead on `unseen` futures. It must never play the run's own next Monday: that is
+  reading the cards.
+- `env.ts` is the game as an environment (`reset`, `step`, `observe`); `worlds.ts` draws workshops with other
+  bills, hours and shelves. The gym plays them: `pnpm gym:eval <planner>`, `pnpm gym:tune`, `pnpm gym play`.
+- The routine's numbers (`KNOBS`) come from `pnpm gym:tune` on seeds 1000 and up. Judge a change to the planner
+  on seeds below 1000, which it was never tuned on, and say the score before and after.
+- `.claude/skills/plan-the-week/SKILL.md` holds what the gym has found so far, for an agent that plans by hand.
+
+## The agent (`src/agent/`, `server/`)
+
+- The agent plans a Monday when the player asks. `planWeek` in `agent.ts` is the loop: Claude reads the week,
+  tries plans with `try_plan` and `play_ahead` (`tools.ts`), and hands one over with `submit_plan`.
+- `prompt.ts` tells the model the rules of the game, with every number read from `economy.ts`. It must not tell
+  the model how to win: no "start bikes late", no named person for a station. That is the agent's own work.
+- Nothing the model writes is trusted. `moves.ts` rebuilds each move field by field, and the game still refuses
+  one that breaks a rule. A tool is run only from a turn that stopped to use a tool.
+- `play_ahead` plays on `unseen` futures, like the search: never the run's own next Monday.
+- `server/model.ts` is the only code that talks to Claude and the only place the key is read. `server/plan.ts`
+  is the endpoint: it checks the request, then plans and streams. The dev server answers `/api/plan` with it
+  (`server/dev.ts`), and `pnpm build` bundles `server/vercel.ts` into `api/plan.js` for Vercel.
+  The key is `ANTHROPIC_API_KEY`, in `.env.local` on a machine and in the project's settings on Vercel.
+- What the agent does crosses to the screen one JSON object a line. `wire.ts` writes and reads it for the
+  server, the screen and the gym alike: do not parse the stream anywhere else.
+- Every plan costs money, so the endpoint turns away what it can before the model is reached: `server/limits.ts`
+  counts plans by visitor and for everyone and refuses a browser on another site, `model.ts` stops a plan that
+  reads, writes or runs too long, and `guard.ts` holds what a
+  browser sends to the size of a real run. A visitor is the address the host gives, never a header a browser
+  can write. The counts are in memory: on Vercel the firewall's rate limit and a spending limit on the key are
+  what hold across copies of the function.
+- The loop reaches the model through `ask`, so a test plays a scripted model (`agent.test.ts`) and spends nothing.
+- `advisor.ts` (rules and search) is now the fallback for a week the agent cannot plan, and the gym's baseline.
 
 ## Conventions
 
@@ -77,5 +116,6 @@ play it in the running game.
 
 ## Known debt
 
+- `explain.ts` is near 800 lines: the wording of every move in one file.
 - `usePlayback.ts` and `useMoves.ts` are still about 300 lines each, and the hooks hand each other wide objects.
 - `src/engine/job-order.ts` and `planning-periods.ts` restate two rules Carbon keeps in server-only files.

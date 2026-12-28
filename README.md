@@ -53,6 +53,14 @@ the same customers, orders and luck.
      station, ask a supplier to deliver sooner, or decline an order you cannot
      make.
 
+   - **Ask the agent.** An AI agent (Claude) plans the week for you. It reads
+     the orders, the stock and the crew, tries plans on a copy of the week
+     with Carbon's planner and scheduler, and shows each thing it checks as
+     it works. Its plan is listed on the Planner page with a reason for every
+     change; nothing changes until you press Apply plan, and each change can
+     be undone. It needs a Claude API key on the server: copy `.env.example`
+     to `.env.local` and fill it in.
+
    Every change is explained in the card at the bottom: what it did to the
    queue, the due days and your costs. Undo and Redo step through the week's
    changes.
@@ -92,7 +100,7 @@ back to week 1 of the same shop; "New run" opens a new one.
 | `src/sound/` | The game's sounds, made in the browser. |
 | `art/` | The models, built in Blender by script. `factory.py` builds the workshop from the `workshop/` package, `environment.py` the land round it from `surroundings/`: one module per kind of thing. |
 | `public/models/` | The models, compressed, and `layout.json`. Committed, so a build needs no Blender. |
-| `scripts/` | `typecheck-engine.mjs`, `compress-models.mjs`, `balance.ts` and its runner. |
+| `scripts/` | `typecheck-engine.mjs`, `compress-models.mjs`, `balance.ts` and its runner. `gym/` trains and scores the planner. |
 
 ## Commands
 
@@ -104,6 +112,9 @@ pnpm format        # oxfmt, also sorts imports
 pnpm check         # format, lint, both typechecks and the tests: what CI runs
 pnpm build
 pnpm balance 500   # play 500 seeded runs with fixed strategies
+pnpm gym:eval routine --runs 200   # score a planner on 200 randomized workshops (also: book, search:3:2)
+pnpm gym:tune --method grid        # find the planner's numbers again
+pnpm gym play new --seed 7         # play a run a week at a time from the command line
 pnpm typecheck:engine   # src/engine against Carbon's source
 pnpm update-carbon      # move external/carbon to Carbon's newest main
 blender -b -P art/factory.py       # rebuild the workshop's models in art/out

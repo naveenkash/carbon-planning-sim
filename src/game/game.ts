@@ -190,7 +190,12 @@ const blank = (seed: number, scenario: Scenario): GameState => ({
 
 /** A new run. The same seed always deals the same orders and the same luck. */
 export function newGame(seed: number): GameState {
-  return deal(blank(seed, startingScenario()));
+  return newGameIn(seed, startingScenario());
+}
+
+/** A new run in a workshop other than the usual one: same deck and luck, other bills, routings and shelves. */
+export function newGameIn(seed: number, scenario: Scenario): GameState {
+  return deal(blank(seed, scenario));
 }
 
 /**

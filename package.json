@@ -7,7 +7,7 @@
   "packageManager": "pnpm@12.28.0",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && node scripts/typecheck-engine.mjs && vite build",
+    "build": "tsc --noEmit && node scripts/typecheck-engine.mjs && node scripts/build-api.mjs && vite build",
     "typecheck:engine": "node scripts/typecheck-engine.mjs",
     "preview": "vite preview",
     "test": "vitest run",
@@ -20,9 +20,13 @@
     "prepare": "git config core.hooksPath scripts/git-hooks",
     "update-carbon": "git submodule update --remote external/carbon",
     "balance": "node scripts/balance.mjs",
+    "gym": "node scripts/gym/run.mjs",
+    "gym:eval": "node scripts/gym/evaluate.mjs",
+    "gym:tune": "node scripts/gym/tune.mjs",
     "models": "node scripts/compress-models.mjs"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "@internationalized/date": "3.12.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",

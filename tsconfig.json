@@ -19,6 +19,6 @@
       "@engine": ["./src/engine/api.d.ts"]
     }
   },
-  "include": ["src", "scripts", "vite.config.ts"],
+  "include": ["src", "scripts", "server", "vite.config.ts"],
   "exclude": ["src/engine"]
 }

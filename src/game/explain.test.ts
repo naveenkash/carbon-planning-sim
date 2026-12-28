@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { describe, expect, it } from "vitest";
 import { busyShop } from "./busy-shop.ts";
-import { addDays } from "./dates.ts";
+import { addDays, dayLabel } from "./dates.ts";
 import { OVERTIME_FEE, RUSH_FEE, TRAINING_FEE } from "./economy.ts";
-import { explainMove, stationCapacity, whyOrdered } from "./explain.ts";
+import { explainMove, orderFedBy, stationCapacity, whyOrdered } from "./explain.ts";
 import { advanceWeek, applyMove, currentPlan, newGame, releaseAllDue } from "./game.ts";
 import type { GameState, Move } from "./types.ts";
 import { STATIONS } from "./world.ts";
@@ -59,6 +59,67 @@ describe("explainMove", () => {
     expect(said.effects[0]!.label).toBe("Due date");
   });
 
+  it("a part finished after its own date states the date and warns of nothing", () => {
+    // No customer waits on a part's date, so nothing is missed: the card says the date and the finish time.
+    let seen = 0;
+    for (const seed of [3, 7, 11]) {
+      let state = newGame(seed);
+      for (let week = 0; week < 6 && state.phase === "planning"; week++) {
+        for (const order of currentPlan(state).items.flatMap((item) => item.plannedOrders)) {
+          if (order.type !== "Make") continue;
+          const { after, said } = told(state, { type: "release", plannedOrderId: order.id });
+          const job = after.scenario.jobs.find((made) => !state.scenario.jobs.some((old) => old.id === made.id));
+          const due = said.effects.find((effect) => effect.label === "Due date" && effect.tone === "plain");
+          if (!job || !due) continue;
+          seen++;
+          expect(orderFedBy(after, job)).toBeUndefined();
+          expect(due.text).toBe(dayLabel(job.dueDate!));
+          expect(said.effects.some((effect) => /miss/i.test(effect.text))).toBe(false);
+        }
+        state = advanceWeek(releaseAllDue(state));
+      }
+    }
+    expect(seen).toBeGreaterThan(0);
+  });
+
+  it("a job past its own date is a warning only when its order would ship late", () => {
+    // Over a few runs: every job started after its own date either still ships in time and says so, or does not.
+    let seen = 0;
+    for (const seed of [3, 7, 11]) {
+      let state = newGame(seed);
+      for (let week = 0; week < 6 && state.phase === "planning"; week++) {
+        for (const order of currentPlan(state).items.flatMap((item) => item.plannedOrders)) {
+          if (order.type !== "Make") continue;
+          const { after, said } = told(state, { type: "release", plannedOrderId: order.id });
+          const job = after.scenario.jobs.find((made) => !state.scenario.jobs.some((old) => old.id === made.id));
+          const ready = said.effects.find((effect) => effect.label === "Ready" && /order/.test(effect.text));
+          if (!job || !ready) continue;
+          seen++;
+          const fed = orderFedBy(after, job)!;
+          expect(fed.promisedDate > job.dueDate!).toBe(true);
+          expect(ready.tone).toBe(/before the order ships|the day the order ships/.test(ready.text) ? "good" : "bad");
+          expect(said.effects.some((effect) => /Will miss/.test(effect.text))).toBe(false);
+        }
+        state = advanceWeek(releaseAllDue(state));
+      }
+    }
+    expect(seen).toBeGreaterThan(0);
+  });
+
+  it("a started job says when it starts and finishes, on the shop's clock", () => {
+    const state = newGame(7);
+    const due = currentPlan(state)
+      .items.flatMap((item) => item.plannedOrders)
+      .filter((order) => order.type === "Make")
+      .sort((x, y) => x.releaseDate.localeCompare(y.releaseDate))[0]!;
+    const { said } = told(state, { type: "release", plannedOrderId: due.id });
+    const [starts, finishes] = [text(said, "Starts")!, text(said, "Finishes")!];
+    // Nobody is in before 08:00, and the last step ends on a working day, not at midnight.
+    expect(starts).toMatch(/^(Mon|Tue|Wed|Thu|Fri) \d+ \w{3} (0[89]|1[0-5]):\d\d$/);
+    expect(finishes).toMatch(/^\w{3} \d+ \w{3} (0[89]|1[0-6]):\d\d$/);
+    expect(starts).not.toBe(finishes);
+  });
+
   it("a released Buy lands on the dock and says what the truck will cost", () => {
     const state = busyShop(7);
     const { after, said } = told(state, { type: "release", plannedOrderId: planned(state, "Buy").id });
@@ -90,13 +151,15 @@ describe("explainMove", () => {
     expect(found).toBe(true);
   });
 
-  it("never gives the day a job finishes, only sooner or later", () => {
+  it("never gives the day another job finishes, only sooner or later", () => {
     let state = busyShop(7);
     for (let i = 0; i < 3; i++) {
       const order = planned(state, "Make");
       const next = told(state, { type: "release", plannedOrderId: order.id });
       for (const effect of next.said.effects) {
-        if (effect.label !== "Due date") expect(effect.text).not.toMatch(/(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d/);
+        // The job just started shows its own clock; what it did to the others is still only sooner or later.
+        if (["Due date", "Starts", "Finishes", "Ready"].includes(effect.label)) continue;
+        expect(effect.text).not.toMatch(/(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d/);
       }
       state = next.after;
     }

@@ -2,7 +2,7 @@
 // What one move changed, in words. It reads Carbon's plan and schedule before
 // and after the move and reports the difference; it decides nothing itself.
 import type { DeadlineType, ReorderingPolicy, ScenarioPolicy } from "@engine";
-import { addDays, DAY_MS, dayLabel, daysBetween, HOUR_MS } from "./dates.ts";
+import { addDays, DAY_MS, dayLabel, daysBetween, HOUR_MS, timeLabel } from "./dates.ts";
 import { CALL_BONUS } from "./economy.ts";
 import { crewAt, currentPlan, places, plannedCharges, staffedHours, weekSchedule } from "./game.ts";
 import type { GameState, Move } from "./types.ts";
@@ -51,7 +51,18 @@ const days = (n: number) => `${Math.abs(n)} ${Math.abs(n) === 1 ? "day" : "days"
 type Read = {
   suggestions: number;
   fees: number;
-  jobs: Map<string, { place: number; day: string | null; late: boolean; station: string | null }>;
+  jobs: Map<
+    string,
+    {
+      place: number;
+      day: string | null;
+      late: boolean;
+      station: string | null;
+      /** When its first step starts and its last one ends, if the schedule has room for it. */
+      start: number | null;
+      end: number | null;
+    }
+  >;
   hours: Record<string, number>;
   /** Each step a station works on: the hours on the clock it takes while somebody is there. */
   steps: Map<string, { jobId: string; name: string; station: string; hours: number; people: number }>;
@@ -62,14 +73,18 @@ function read(state: GameState): Read {
   const end = schedule.now + 7 * DAY_MS;
   const jobs: Read["jobs"] = new Map();
   schedule.jobs.forEach((job, index) => {
-    const first = schedule.operations
+    const timed = schedule.operations
       .filter((op) => op.jobId === job.jobId && op.start !== null && op.workCenterId)
-      .sort((a, b) => (a.start ?? 0) - (b.start ?? 0))[0];
+      .sort((a, b) => (a.start ?? 0) - (b.start ?? 0));
+    const first = timed[0];
+    const ends = timed.flatMap((op) => (op.end === null ? [] : [op.end]));
     jobs.set(job.jobId, {
       place: index + 1,
       day: job.projectedFinishDay,
       late: job.late,
-      station: first?.workCenterId ?? null
+      station: first?.workCenterId ?? null,
+      start: first?.start ?? null,
+      end: ends.length > 0 ? Math.max(...ends) : null
     });
   });
   const hours: Record<string, number> = {};
@@ -159,9 +174,45 @@ export const DEADLINE_MEANS: Record<DeadlineType, string> = {
 
 const WEEKDAY = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
 
+/** The customer's order a job of finished goods is made for: the first one promised in the week after the job's date. */
+export function orderFedBy(state: GameState, job: { itemId: string; dueDate?: string | null }) {
+  const due = job.dueDate;
+  if (!due) return undefined;
+  // Carbon plans in whole weeks, so a job is due the Sunday before the week it is needed in.
+  const next = addDays(due, 7);
+  return state.orders
+    .filter((card) => card.itemId === job.itemId && card.promisedDate > due && card.promisedDate <= next)
+    .sort((a, b) => a.promisedDate.localeCompare(b.promisedDate))[0];
+}
+
 /**
- * Says what `move` changed between two states. The day a job finishes is given
- * only as sooner or later, never as a date: calling that day is the player's job.
+ * What to say of a job that finishes after its own date. That date is the Sunday before the order's week, so a
+ * job started for an order that came late misses it and still ships on time: the player is told which.
+ */
+function lateFor(state: GameState, job: { itemId: string; dueDate?: string | null }, ready: string): Effect {
+  const order = orderFedBy(state, job);
+  // A part has no customer waiting on that Sunday, so its date is only stated: the finish time beside it tells the rest.
+  if (!order) return { label: "Due date", text: dayLabel(job.dueDate!), tone: "plain" };
+  const spare = daysBetween(ready, order.promisedDate);
+  return spare >= 0
+    ? {
+        label: "Ready",
+        text:
+          spare === 0
+            ? `${dayLabel(ready)}, the day the order ships`
+            : `${dayLabel(ready)}, ${days(spare)} before the order ships`,
+        tone: "good"
+      }
+    : {
+        label: "Ready",
+        text: `${dayLabel(ready)}, ${days(spare)} after the order should ship`,
+        tone: "bad"
+      };
+}
+
+/**
+ * Says what `move` changed between two states. A job just started shows when it starts and finishes; the day
+ * any other job finishes is given only as sooner or later, never as a date: calling that day is the player's job.
  */
 export function explainMove(before: GameState, after: GameState, move: Move): Explanation {
   const was = read(before);
@@ -257,9 +308,14 @@ export function explainMove(before: GameState, after: GameState, move: Move): Ex
             placed.day === null
               ? { label: "Due date", text: "No station has time for it this week", tone: "bad" }
               : placed.late
-                ? { label: "Due date", text: `Will miss ${dayLabel(job.dueDate)}`, tone: "bad" }
+                ? lateFor(after, job, placed.day)
                 : { label: "Due date", text: `On time for ${dayLabel(job.dueDate)}`, tone: "good" }
           );
+        }
+        // The same clock the week shows as it plays: when the first step starts and the last one ends.
+        if (placed && placed.start !== null && placed.end !== null) {
+          effects.push({ label: "Starts", text: timeLabel(placed.start), tone: "plain" });
+          effects.push({ label: "Finishes", text: timeLabel(placed.end), tone: "plain" });
         }
         effects.push({
           label: "Place in line",

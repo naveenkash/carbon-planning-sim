@@ -34,6 +34,7 @@ export const IconBack = icon(
 export const IconForward = icon(
   <path d="M9.5 4 13 7.5 9.5 11M13 7.5H6.5a3.5 3.5 0 0 0 0 7H8" transform="translate(0 -1.5)" />
 );
+export const IconFold = icon(<path d="m4 6 4 4 4-4" strokeWidth="1.8" />);
 export const IconPlay = icon(<path d="M5 3.5v9l7-4.5z" fill="currentColor" />);
 export const IconPause = icon(<path d="M5.5 3.5v9M10.5 3.5v9" strokeWidth="2.2" />);
 export const IconGrip = icon(

@@ -5,3 +5,17 @@ art/.cache
 art/out
 *.blend1
 __pycache__/
+.gym
+api/plan.js
+.env
+.env.*
+!.env.example
+
+# Local tools and their state
+.vercel
+.claude/settings.local.json
+.claude/worktrees
+graphify-out
+coverage
+*.log
+*.tsbuildinfo

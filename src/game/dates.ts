@@ -31,3 +31,10 @@ export function dayLabel(day: string): string {
   const date = new Date(dayToMs(day));
   return `${WEEKDAY[date.getUTCDay()]} ${date.getUTCDate()} ${MONTH[date.getUTCMonth()]}`;
 }
+
+/** "Mon 11 Jan 08:00" for an instant on the shop's clock. */
+export function timeLabel(ms: number): string {
+  const date = new Date(ms);
+  const two = (value: number) => String(value).padStart(2, "0");
+  return `${dayLabel(msToDay(ms))} ${two(date.getUTCHours())}:${two(date.getUTCMinutes())}`;
+}

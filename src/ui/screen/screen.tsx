@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { createContext, useContext } from "react";
+import { useAdvice } from "./useAdvice.ts";
 import { useCustomerCalls } from "./useCustomerCalls.tsx";
 import { useGame } from "./useGame.ts";
 import { useKeys } from "./useKeys.ts";
@@ -20,11 +21,12 @@ export function useScreenState() {
   const calls = useCustomerCalls(game, data);
   const view = useView(game, data);
   const moves = useMoves(game, data, calls, view);
+  const advice = useAdvice(game, view, moves);
   const playback = usePlayback(game, data, calls, view);
   const result = useResult(game, data, view);
   useKeys(game, view, moves, playback);
   const tour = useTour(game, data, view, moves);
-  return { ...game, ...data, ...calls, ...view, ...moves, ...playback, ...result, ...tour };
+  return { ...game, ...data, ...calls, ...view, ...moves, ...advice, ...playback, ...result, ...tour };
 }
 
 export type Screen = ReturnType<typeof useScreenState>;

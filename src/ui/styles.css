@@ -1331,6 +1331,8 @@ button:disabled {
   width: min(780px, calc(100vw - var(--rail) * 2 - var(--edge) * 4 - 16px));
   translate: -50% 0;
   display: grid;
+  /* One column no wider than the deck, so a long row inside cannot push a panel over the Plan panel. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   z-index: 3;
   transition:
@@ -1697,6 +1699,58 @@ button:disabled {
   display: flex;
   align-items: center;
   gap: 14px;
+}
+/* The planner's week in one press, in the row that lists the week's changes. */
+.ib.text.plan {
+  height: 28px;
+  margin-right: 4px;
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--rule-2);
+}
+.ib.text.plan b {
+  font-family: var(--mono);
+  font-size: 11px;
+  min-width: 18px;
+  padding: 1px 5px;
+  border-radius: 6px;
+  background: var(--accent);
+  color: #fff;
+  text-align: center;
+}
+.ib.text.plan .busy {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 2px solid var(--rule-2);
+  border-top-color: var(--accent);
+  animation: plan-busy 0.8s linear infinite;
+}
+@keyframes plan-busy {
+  to {
+    rotate: 360deg;
+  }
+}
+/* The change panel folds down to its top row and opens again; its height eases both ways. */
+.log-fold {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 0.45s var(--ease);
+}
+.log-fold[inert] {
+  grid-template-rows: 0fr;
+}
+.log-fold > div {
+  min-height: 0;
+  overflow: hidden;
+}
+.log:has(.log-fold[inert]) .log-head {
+  border-bottom-color: transparent;
+}
+.ib.fold svg {
+  transition: rotate 0.35s var(--ease);
+}
+.ib.fold.shut svg {
+  rotate: 180deg;
 }
 .go-side .fees {
   white-space: nowrap;
@@ -4087,4 +4141,45 @@ button:disabled {
 .pairs dd.behind {
   color: var(--bad);
   font-weight: 650;
+}
+
+/* A ticket's "for" and "uses" lines open on a click, so the card stays short. */
+.ticket .more summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  list-style: none;
+  cursor: pointer;
+  color: var(--ink-3);
+  font-size: 12px;
+  font-weight: 600;
+  transition: color 0.2s;
+}
+.ticket .more summary::-webkit-details-marker {
+  display: none;
+}
+.ticket .more summary::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  rotate: -45deg;
+  transition: rotate 0.25s var(--ease);
+}
+.ticket .more[open] summary::before {
+  rotate: 45deg;
+}
+.ticket .more summary:hover {
+  color: var(--ink);
+}
+.ticket .more summary em {
+  font-style: normal;
+  color: var(--bad);
+}
+.ticket .more > span {
+  display: block;
+  margin-top: 3px;
+  animation: row-in 0.35s var(--ease) both;
 }

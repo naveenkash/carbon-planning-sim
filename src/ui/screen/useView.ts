@@ -33,13 +33,15 @@ export function useView(game: Game, data: PlanData) {
   // The station whose hours are being chosen, and the step of the first-run guide.
   const [menu, setMenu] = useState<StationId | null>(null);
   // The Plan panel has one page for each of Carbon's planning screens.
-  const [planTab, setPlanTab] = useState<"materials" | "stock" | "jobs" | "people">("materials");
+  const [planTab, setPlanTab] = useState<"materials" | "stock" | "jobs" | "people" | "planner">("materials");
   /** The job whose deadline controls are open. */
   const [jobOpen, setJobOpen] = useState<string | null>(null);
   const [picked, setPicked] = useState<{ personId: PersonId; day: number } | null>(null);
   const [wholeWeek, setWholeWeek] = useState(false);
   /** The change panel lists a few effects and keeps the rest behind a button, so it does not cover the floor. */
   const [allEffects, setAllEffects] = useState(false);
+  /** False while the player has folded the change panel down to its top row, to see more of the floor. */
+  const [logOpen, setLogOpen] = useState(true);
   useEffect(() => setAllEffects(false), [trail.at]);
   const [muted, setMuted] = useState(sound.muted);
   // A browser lets a page make sound only after the player has touched it.
@@ -110,6 +112,7 @@ export function useView(game: Game, data: PlanData) {
 
   return {
     allEffects,
+    logOpen,
     asking,
     bayOver,
     dayHot,
@@ -144,6 +147,7 @@ export function useView(game: Game, data: PlanData) {
     setLinked,
     setMenu,
     setMuted,
+    setLogOpen,
     setPanels,
     setPicked,
     setPlanTab,
