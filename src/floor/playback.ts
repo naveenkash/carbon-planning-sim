@@ -78,7 +78,7 @@ export const FORKLIFT_PARK: Point = [-9.3, -1.1];
 /** How tight a truck turns, in metres. */
 const TURN_RADIUS = 3.6;
 /**
- * Each road has a turning bay on one side, by its door (TURNING_BAYS in art/factory.py). A truck starts
+ * Each road has a turning bay on one side, by its door (TURNING_BAYS in art/workshop/floor_plan.py). A truck starts
  * its turn this far from where it will stand, so that the swing goes into the bay and nowhere else.
  */
 const DOCK_TURN = { side: 1, back: 9.4 } as const;

@@ -61,6 +61,14 @@ pnpm build
 The pre-commit hook runs the quick part (`pnpm install` wires it up). For anything that moves or is drawn, also
 play it in the running game.
 
+## Art
+
+- `art/factory.py` and `art/environment.py` are entry scripts only. The builders are modules of `art/workshop/` and
+  `art/surroundings/`: one module per kind of thing, and a module imports only from modules that do not import it.
+- Both builds are repeatable: the same script writes the same bytes. After a change that should not alter a model,
+  rebuild and check `git status` shows no file in `public/models` changed.
+- `build.py` in each package says what is built and in what order.
+
 ## Known debt
 
 - `usePlayback.ts` and `useMoves.ts` are still about 300 lines each, and the hooks hand each other wide objects.

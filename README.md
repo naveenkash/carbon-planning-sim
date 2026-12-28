@@ -90,7 +90,7 @@ back to week 1 of the same shop; "New run" opens a new one.
 | `src/floor/` | `playback.ts` says what the floor shows at any instant of a week and `story.ts` tells the week as events. `scene/` draws it with three.js, one file per thing on the floor. |
 | `src/ui/` | The React screen: `App.tsx`, the screen's state in `screen/`, and one folder per part of the screen. |
 | `src/sound/` | The game's sounds, made in the browser. |
-| `art/` | `factory.py` models the workshop in Blender and exports every model. |
+| `art/` | The models, built in Blender by script. `factory.py` builds the workshop from the `workshop/` package, `environment.py` the land round it from `surroundings/`: one module per kind of thing. |
 | `public/models/` | The exported models and `layout.json`. Committed, so a build needs no Blender. |
 | `scripts/` | `typecheck-engine.mjs`, `balance.ts` and its runner. |
 
@@ -106,7 +106,8 @@ pnpm build
 pnpm balance 500   # play 500 seeded runs with fixed strategies
 pnpm typecheck:engine   # src/engine against Carbon's source
 pnpm update-carbon      # move external/carbon to Carbon's newest main
-blender -b -P art/factory.py   # rebuild every model in public/models
+blender -b -P art/factory.py       # rebuild the workshop's models in public/models
+blender -b -P art/environment.py   # rebuild the land round it
 ```
 
 How the code is laid out and the rules it follows are in [AGENTS.md](AGENTS.md).
