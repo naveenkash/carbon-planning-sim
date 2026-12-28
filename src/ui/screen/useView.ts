@@ -16,7 +16,8 @@ export function useView(game: Game, data: PlanData) {
   const [dragging, setDragging] = useState<Dragging>(null);
   const [dragOver, setDragOver] = useState<string | null>(null);
   const [panels, setPanels] = useState(true);
-  const [asking, setAsking] = useState(false);
+  // The question on screen before a run is given up: back to week 1 of this shop, or a new shop.
+  const [asking, setAsking] = useState<false | "reset" | "new">(false);
   const [words, setWords] = useState(false);
   /** The station an overtime token is being dragged over on the floor. */
   const shiftOver = useRef<string | null>(null);

@@ -143,7 +143,14 @@ export function TopBar() {
           >
             How to play
           </button>
-          <button className="ib text" data-tip="Give up this run and open a new shop" onClick={() => setAsking(true)}>
+          <button
+            className="ib text"
+            data-tip="Go back to week 1 of this shop, with the same customers and orders"
+            onClick={() => setAsking("reset")}
+          >
+            Reset
+          </button>
+          <button className="ib text" data-tip="Give up this run and open a new shop" onClick={() => setAsking("new")}>
             New run
           </button>
         </div>
