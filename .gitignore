@@ -15,7 +15,6 @@ api/plan.js
 .vercel
 .claude/settings.local.json
 .claude/worktrees
-graphify-out
 coverage
 *.log
 *.tsbuildinfo
