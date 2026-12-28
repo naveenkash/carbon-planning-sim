@@ -1,0 +1,4 @@
+#!/bin/sh
+# Stops a commit that would fail CI's quick checks. Skip once with: SKIP_CHECKS=1 git commit ...
+[ "$SKIP_CHECKS" = "1" ] && exit 0
+pnpm exec oxfmt --check && pnpm exec oxlint --disable-nested-config && pnpm exec tsc --noEmit

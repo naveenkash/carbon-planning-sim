@@ -2,18 +2,14 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { planDemandForecast } from "@carbon/utils/planning-sizing";
-import { parseDate } from "@internationalized/date";
 import { buildOpenSupplyOrders } from "@carbon/planning/mrp/open-supply-orders.ts";
 import type { PlanCompanyInputs } from "@carbon/planning/mrp/plan-company.ts";
-import { planningWeeks } from "./planning-periods.ts";
 import { planningPolicyRowOf } from "@carbon/planning/mrp/row-sizing.ts";
 import { DEFAULT_LEAD_TIME_DAYS } from "@carbon/planning/mrp/supply-date.ts";
-import {
-  SCENARIO_COMPANY,
-  SCENARIO_LOCATION,
-  type Scenario
-} from "./scenario.ts";
+import { planDemandForecast } from "@carbon/utils/planning-sizing";
+import { parseDate } from "@internationalized/date";
+import { planningWeeks } from "./planning-periods.ts";
+import { SCENARIO_COMPANY, SCENARIO_LOCATION, type Scenario } from "./scenario.ts";
 
 const locationId = SCENARIO_LOCATION;
 const planningSegmentId = "";
@@ -24,13 +20,12 @@ export function weekId(index: number): string {
 }
 
 /** The scenario's planning weeks, as MRP builds them (weeks start on Sunday). */
-export function scenarioWeeks(
-  scenario: Scenario
-): { id: string; startDate: string; endDate: string }[] {
+export function scenarioWeeks(scenario: Scenario): { id: string; startDate: string; endDate: string }[] {
   const weeks = Math.max(1, Math.floor(Number(scenario.weeks)) || 1);
-  return planningWeeks(parseDate(scenario.today), "Sunday", weeks).map(
-    (week, index) => ({ id: weekId(index), ...week })
-  );
+  return planningWeeks(parseDate(scenario.today), "Sunday", weeks).map((week, index) => ({
+    id: weekId(index),
+    ...week
+  }));
 }
 
 /**
@@ -42,8 +37,7 @@ export function toMrpInputs(scenario: Scenario): PlanCompanyInputs {
   const itemById = new Map(scenario.items.map((item) => [item.id, item]));
   // An order for an item the scenario no longer holds plans as MRP plans an
   // item with no replenishment row.
-  const leadTimeOf = (itemId: string) =>
-    itemById.get(itemId)?.leadTimeDays ?? DEFAULT_LEAD_TIME_DAYS;
+  const leadTimeOf = (itemId: string) => itemById.get(itemId)?.leadTimeDays ?? DEFAULT_LEAD_TIME_DAYS;
 
   const purchaseOrderLines = scenario.purchaseOrders.map((line) => ({
     id: line.id,
@@ -81,8 +75,7 @@ export function toMrpInputs(scenario: Scenario): PlanCompanyInputs {
       dueDate: job.dueDate,
       leadTime: leadTimeOf(job.itemId),
       quantityPerParent: line.quantity,
-      quantityToIssue:
-        line.quantity * (job.quantity + (Number(job.scrapQuantity) || 0))
+      quantityToIssue: line.quantity * (job.quantity + (Number(job.scrapQuantity) || 0))
     }));
   });
 
@@ -128,9 +121,7 @@ export function toMrpInputs(scenario: Scenario): PlanCompanyInputs {
         periodId: weekId(row.week),
         forecastQuantity: row.quantity
       })),
-    forecastExcluded: planningPolicies.filter(
-      (policy) => !planDemandForecast(policy.reorderingPolicy)
-    ),
+    forecastExcluded: planningPolicies.filter((policy) => !planDemandForecast(policy.reorderingPolicy)),
     items: scenario.items.map((item) => ({
       id: item.id,
       replenishmentSystem: item.replenishment
@@ -165,16 +156,12 @@ export function toMrpInputs(scenario: Scenario): PlanCompanyInputs {
     plannedOrderInputs: {
       planningPolicies,
       locationTimeFenceDays: new Map(),
-      scrapRateByItem: new Map(
-        scenario.items.map((item) => [item.id, Number(item.scrapRate) || 0])
-      ),
+      scrapRateByItem: new Map(scenario.items.map((item) => [item.id, Number(item.scrapRate) || 0])),
       preferredSupplierByItem: new Map(),
       openSupplyOrders: buildOpenSupplyOrders({
         poLineRows: purchaseOrderLines,
         jobRows: productionLines,
-        jobDetailsById: new Map(
-          scenario.jobs.map((job) => [job.id, { status: "Ready" as const }])
-        ),
+        jobDetailsById: new Map(scenario.jobs.map((job) => [job.id, { status: "Ready" as const }])),
         conversionFactorByLineId: new Map(),
         todayDate: scenario.today
       }),

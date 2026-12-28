@@ -5,11 +5,18 @@ import { BAYS, LABEL_DEPTH, shownIn } from "./bays.ts";
 
 type Box = [number, number, number, number];
 const overlap = (a: Box, b: Box) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
-const labelBox = ([x, y, width]: [number, number, number]): Box => [x - width / 2, y - LABEL_DEPTH / 2, x + width / 2, y + LABEL_DEPTH / 2];
+const labelBox = ([x, y, width]: [number, number, number]): Box => [
+  x - width / 2,
+  y - LABEL_DEPTH / 2,
+  x + width / 2,
+  y + LABEL_DEPTH / 2
+];
 
 describe("the warehouse bays", () => {
   it("has one bay for each item the shop holds", () => {
-    const items = newGame(36).scenario.items.map((item) => item.id).sort();
+    const items = newGame(36)
+      .scenario.items.map((item) => item.id)
+      .sort();
     expect(BAYS.map((bay) => bay.itemId).sort()).toEqual(items);
   });
 

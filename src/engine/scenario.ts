@@ -180,8 +180,7 @@ export const MANUAL_POLICY: ScenarioPolicy = {
 
 /** An item with no stock, no policy and no method; pass what the case needs. */
 export function scenarioItem(
-  item: Pick<ScenarioItem, "id"> &
-    Partial<Omit<ScenarioItem, "policy">> & { policy?: Partial<ScenarioPolicy> }
+  item: Pick<ScenarioItem, "id"> & Partial<Omit<ScenarioItem, "policy">> & { policy?: Partial<ScenarioPolicy> }
 ): ScenarioItem {
   return {
     name: item.id,
@@ -198,10 +197,7 @@ export function scenarioItem(
 }
 
 /** A plant with nothing in it, eight planning weeks from `today`. */
-export function emptyScenario(
-  today: string,
-  scenario: Partial<Scenario> = {}
-): Scenario {
+export function emptyScenario(today: string, scenario: Partial<Scenario> = {}): Scenario {
   return {
     today,
     timeZone: "UTC",

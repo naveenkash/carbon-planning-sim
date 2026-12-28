@@ -1,0 +1,35 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "react", "import", "unicorn", "oxc"],
+  "categories": { "correctness": "error", "suspicious": "error" },
+  "env": { "browser": true, "es2024": true },
+  "ignorePatterns": ["external/**", "dist/**", "public/**", "node_modules/**"],
+  "rules": {
+    "react/rules-of-hooks": "error",
+    "react/react-in-jsx-scope": "off",
+    "no-console": ["error", { "allow": ["warn", "error"] }],
+    "typescript/no-explicit-any": "error",
+    "import/no-cycle": "error",
+    // A stylesheet is imported for what it does, not for a name.
+    "import/no-unassigned-import": "off",
+    // Style choices this code does not follow: small helpers sit beside the code that uses them,
+    // and a list is sorted or reversed in place only when it was copied on the same line.
+    "unicorn/consistent-function-scoping": "off",
+    "unicorn/no-array-sort": "off",
+    "unicorn/no-array-reverse": "off",
+    // The names the dev tools read off the window begin with two underscores.
+    "no-underscore-dangle": "off",
+    // The screen's effects and memos list the values they must follow, not every value they read:
+    // adding one changes when they run. Read the effect before changing its list.
+    "react/exhaustive-deps": "off",
+    "react/exhaustive-effect-dependencies": "off",
+    "react/memo-dependencies": "off",
+    "react/set-state-in-effect": "off",
+    "react/refs": "off",
+    "react/immutability": "off"
+  },
+  "overrides": [
+    { "files": ["scripts/**"], "rules": { "no-console": "off" } },
+    { "files": ["**/*.test.ts"], "rules": { "typescript/no-explicit-any": "off" } }
+  ]
+}

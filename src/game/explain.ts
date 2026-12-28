@@ -1,13 +1,23 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // What one move changed, in words. It reads Carbon's plan and schedule before
 // and after the move and reports the difference; it decides nothing itself.
+import type { DeadlineType, ReorderingPolicy, ScenarioPolicy } from "@engine";
 import { addDays, DAY_MS, dayLabel, daysBetween, HOUR_MS } from "./dates.ts";
 import { CALL_BONUS } from "./economy.ts";
 import { crewAt, currentPlan, places, plannedCharges, staffedHours, weekSchedule } from "./game.ts";
-import type { DeadlineType, ReorderingPolicy, ScenarioPolicy } from "@engine";
 import type { GameState, Move } from "./types.ts";
 import { count, duration } from "./words.ts";
-import { baseOf, MACHINE_PACED, PERSON_NAME, type Place, placeName, SELLABLE, secondOf, STATION_NAME, UNIT_VALUE } from "./world.ts";
+import {
+  baseOf,
+  MACHINE_PACED,
+  PERSON_NAME,
+  type Place,
+  placeName,
+  SELLABLE,
+  secondOf,
+  STATION_NAME,
+  UNIT_VALUE
+} from "./world.ts";
 
 export type Tone = "good" | "bad" | "plain";
 export type Effect = {
@@ -34,8 +44,7 @@ export type Explanation = {
   touched: string[];
 };
 
-const money = (value: number) =>
-  `${value < 0 ? "−" : ""}$${Math.abs(Math.round(value)).toLocaleString("en-US")}`;
+const money = (value: number) => `${value < 0 ? "−" : ""}$${Math.abs(Math.round(value)).toLocaleString("en-US")}`;
 const nth = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th")}`;
 const days = (n: number) => `${Math.abs(n)} ${Math.abs(n) === 1 ? "day" : "days"}`;
 
@@ -72,19 +81,25 @@ function read(state: GameState): Read {
       (sum, open) => sum + Math.max(0, Math.min(open.end, op.end!) - Math.max(open.start, op.start!)),
       0
     );
-    steps.set(op.id, { jobId: op.jobId, name: op.name, station: op.workCenterId, hours: worked / HOUR_MS, people: op.operators.length });
+    steps.set(op.id, {
+      jobId: op.jobId,
+      name: op.name,
+      station: op.workCenterId,
+      hours: worked / HOUR_MS,
+      people: op.operators.length
+    });
   }
   for (const [stationId, windows] of Object.entries(staffed)) {
     hours[stationId] = windows.reduce(
-      (sum, open) =>
-        sum + Math.max(0, Math.min(open.end, end) - Math.max(open.start, schedule.now)) / HOUR_MS,
+      (sum, open) => sum + Math.max(0, Math.min(open.end, end) - Math.max(open.start, schedule.now)) / HOUR_MS,
       0
     );
   }
   return {
     // Only the tickets to do this week, the same count the Tickets page shows.
     suggestions: currentPlan(state).items.reduce(
-      (sum, item) => sum + item.plannedOrders.filter((order) => order.releaseDate <= addDays(state.scenario.today, 6)).length,
+      (sum, item) =>
+        sum + item.plannedOrders.filter((order) => order.releaseDate <= addDays(state.scenario.today, 6)).length,
       0
     ),
     fees: plannedCharges(state).reduce((sum, charge) => sum + charge.amount, 0),
@@ -108,7 +123,8 @@ const REORDER_LESSON: Record<ReorderingPolicy, string> = {
     "Carbon calls this Fixed Reorder Quantity. When the shelf will fall below the level, it orders the same amount every time.",
   "Maximum Quantity":
     "Carbon calls this Maximum Quantity. When the shelf will fall below the level, it orders enough to fill the shelf back to the maximum. Fewer, bigger orders, and more on the shelf.",
-  "Manual Reorder": "Carbon calls this Manual Reorder. It writes no ticket for the item and only shows the week it runs short. Ordering is up to you."
+  "Manual Reorder":
+    "Carbon calls this Manual Reorder. It writes no ticket for the item and only shows the week it runs short. Ordering is up to you."
 };
 /** An item's reorder rule in one line, with its numbers. */
 export function reorderSummary(policy: ScenarioPolicy): string {
@@ -161,7 +177,8 @@ export function explainMove(before: GameState, after: GameState, move: Move): Ex
       if (!old || jobId === skip || !old.day || !job.day) continue;
       const shift = daysBetween(old.day, job.day);
       if (shift === 0 && old.late === job.late) continue;
-      const lateness = job.late === old.late ? (job.late ? ", still late" : "") : job.late ? ", now late" : ", now on time";
+      const lateness =
+        job.late === old.late ? (job.late ? ", still late" : "") : job.late ? ", now late" : ", now on time";
       moved.push({
         label: jobId,
         text: `${shift === 0 ? "Finishes the same day" : `Finishes ${days(shift)} ${shift > 0 ? "later" : "sooner"}`}${lateness}`,
@@ -219,12 +236,18 @@ export function explainMove(before: GameState, after: GameState, move: Move): Ex
       const order = currentPlan(before)
         .items.flatMap((item) => item.plannedOrders)
         .find((planned) => planned.id === move.plannedOrderId);
-      const planned = currentPlan(before).items.find((item) => item.plannedOrders.some((entry) => entry.id === move.plannedOrderId));
+      const planned = currentPlan(before).items.find((item) =>
+        item.plannedOrders.some((entry) => entry.id === move.plannedOrderId)
+      );
       // On a ticket "then" is the date printed above it; here the date has to be said.
       const stocked = before.scenario.items.find((item) => item.id === order?.itemId);
       const because =
         planned && order
-          ? whyOrdered(planned, order, stocked && { onHand: stocked.onHand, made: stocked.replenishment === "Make" }).replace(/^By then/, `By ${dayLabel(order.dueDate)}`)
+          ? whyOrdered(
+              planned,
+              order,
+              stocked && { onHand: stocked.onHand, made: stocked.replenishment === "Make" }
+            ).replace(/^By then/, `By ${dayLabel(order.dueDate)}`)
           : undefined;
       const job = after.scenario.jobs.find((j) => !before.scenario.jobs.some((old) => old.id === j.id));
       if (job) {
@@ -240,7 +263,9 @@ export function explainMove(before: GameState, after: GameState, move: Move): Ex
         }
         effects.push({
           label: "Place in line",
-          text: placed ? `${nth(placed.place)} of ${now.jobs.size} ${now.jobs.size === 1 ? "job" : "jobs"} on the floor` : "Joins the line",
+          text: placed
+            ? `${nth(placed.place)} of ${now.jobs.size} ${now.jobs.size === 1 ? "job" : "jobs"} on the floor`
+            : "Joins the line",
           tone: "plain"
         });
         if (placed?.station) {
@@ -358,7 +383,8 @@ export function explainMove(before: GameState, after: GameState, move: Move): Ex
         return {
           verb: on ? "Sooner delivery" : "Truck put back",
           title: `${po.id}: ${count(po.quantity, itemName(po.itemId))}`,
-          lesson: "Bringing a truck in sooner costs a fee, and a supplier does it once. It is cheaper than flying parts in for a job that would run without them.",
+          lesson:
+            "Bringing a truck in sooner costs a fee, and a supplier does it once. It is cheaper than flying parts in for a job that would run without them.",
           effects,
           where: "dock",
           touched: [po.id]
@@ -370,7 +396,12 @@ export function explainMove(before: GameState, after: GameState, move: Move): Ex
       const name = STATION_NAME[move.stationId];
       const from = Math.round(was.hours[move.stationId] ?? 0);
       const to = Math.round(now.hours[move.stationId] ?? 0);
-      effects.push({ label: "Open hours", text: `${to} this week`, was: `${from}`, tone: to > from ? "good" : "plain" });
+      effects.push({
+        label: "Open hours",
+        text: `${to} this week`,
+        was: `${from}`,
+        tone: to > from ? "good" : "plain"
+      });
       const moved = ripple(null);
       if (move.shift && moved === 0) {
         effects.push({ label: "Jobs", text: "None finishes a day sooner", tone: "bad" });
@@ -378,7 +409,9 @@ export function explainMove(before: GameState, after: GameState, move: Move): Ex
       tail();
       return {
         verb: move.shift ? "Overtime" : "Extra hours removed",
-        title: move.shift ? `${name}: ${move.shift === "saturday" ? "Saturday" : "evening"} shift` : `${name}: normal hours`,
+        title: move.shift
+          ? `${name}: ${move.shift === "saturday" ? "Saturday" : "evening"} shift`
+          : `${name}: normal hours`,
         lesson: "Extra hours help only at the station where jobs are waiting. At any other station they buy nothing.",
         effects,
         where: move.stationId,
@@ -387,14 +420,16 @@ export function explainMove(before: GameState, after: GameState, move: Move): Ex
     }
     case "assign": {
       const person = PERSON_NAME[move.personId] ?? move.personId;
-      const days = move.day === "week" ? [0, 1, 2, 3, 4] : [move.day];
+      const movedDays = move.day === "week" ? [0, 1, 2, 3, 4] : [move.day];
       const when = move.day === "week" ? "all week" : `on ${WEEKDAY[move.day] ?? "that day"}`;
       const everywhere = [...new Set([...places(before), ...places(after)])];
-      const left = everywhere.filter((id) => days.some((day) => before.roster[move.personId]?.[day] === id && id !== move.stationId));
+      const left = everywhere.filter((id) =>
+        movedDays.some((day) => before.roster[move.personId]?.[day] === id && id !== move.stationId)
+      );
       for (const id of everywhere) {
         const from = Math.round(was.hours[id] ?? 0);
         const to = Math.round(now.hours[id] ?? 0);
-        const crew = Math.max(...days.map((day) => crewAt(after, id, day).length));
+        const crew = Math.max(...movedDays.map((day) => crewAt(after, id, day).length));
         if (from !== to) {
           effects.push({
             label: placeName(id),
@@ -409,7 +444,13 @@ export function explainMove(before: GameState, after: GameState, move: Move): Ex
       // What working together did to each step: the same work, in fewer hours on the clock.
       const shared = [...now.steps]
         .map(([id, step]) => ({ step, old: was.steps.get(id) }))
-        .filter(({ step, old }) => old && old.station === step.station && step.people !== old.people && Math.abs(step.hours - old.hours) >= 0.25);
+        .filter(
+          ({ step, old }) =>
+            old &&
+            old.station === step.station &&
+            step.people !== old.people &&
+            Math.abs(step.hours - old.hours) >= 0.25
+        );
       for (const { step, old } of shared.slice(0, 3)) {
         const job = after.scenario.jobs.find((entry) => entry.id === step.jobId);
         effects.push({
@@ -420,8 +461,9 @@ export function explainMove(before: GameState, after: GameState, move: Move): Ex
         });
       }
       /** The stations the move left with nobody, on at least one of its days. */
-      const emptied = left.filter((id) => days.some((day) => crewAt(after, id, day).length === 0));
-      const together = move.stationId !== null && days.some((day) => crewAt(after, move.stationId!, day).length > 1);
+      const emptied = left.filter((id) => movedDays.some((day) => crewAt(after, id, day).length === 0));
+      const together =
+        move.stationId !== null && movedDays.some((day) => crewAt(after, move.stationId!, day).length > 1);
       // Where the machine's own cycle is as long as the hands-on work, more hands change nothing.
       const paced = move.stationId !== null && MACHINE_PACED.includes(baseOf(move.stationId));
       if (together && shared.length === 0 && move.stationId) {
@@ -443,12 +485,12 @@ export function explainMove(before: GameState, after: GameState, move: Move): Ex
           together && paced
             ? `At the ${STATION_NAME[baseOf(move.stationId!)]} the machine sets the pace, so a second person does not make a job faster. A second machine would: it runs another job at the same time.`
             : together
-            ? "Two people at one station work the same job together, so it ends sooner. Setup is not shared, and the station still runs one job at a time."
-            : emptied.length > 0 && move.stationId
-              ? `The ${placeName(emptied[0]!)} they left stands still: a station makes nothing on a day with nobody at it. Move people to the station where jobs are waiting.`
-            : left.length > 0 && move.stationId
-              ? `The ${placeName(left[0]!)} still has someone at it, so it keeps working. Move people to the station where jobs are waiting.`
-            : "A station with nobody at it makes nothing, however long it is open. Carbon gives work only to a station with a trained person at it.",
+              ? "Two people at one station work the same job together, so it ends sooner. Setup is not shared, and the station still runs one job at a time."
+              : emptied.length > 0 && move.stationId
+                ? `The ${placeName(emptied[0]!)} they left stands still: a station makes nothing on a day with nobody at it. Move people to the station where jobs are waiting.`
+                : left.length > 0 && move.stationId
+                  ? `The ${placeName(left[0]!)} still has someone at it, so it keeps working. Move people to the station where jobs are waiting.`
+                  : "A station with nobody at it makes nothing, however long it is open. Carbon gives work only to a station with a trained person at it.",
         effects,
         where: move.stationId ?? left[0] ?? "stock",
         touched: []
@@ -461,7 +503,8 @@ export function explainMove(before: GameState, after: GameState, move: Move): Ex
       return {
         verb: "Training",
         title: `${person} is learning the ${STATION_NAME[move.stationId] ?? move.stationId}`,
-        lesson: "A person trained on more stations can go where the work is waiting. Carbon records this as the abilities an employee has.",
+        lesson:
+          "A person trained on more stations can go where the work is waiting. Carbon records this as the abilities an employee has.",
         effects,
         where: move.stationId,
         touched: []
@@ -473,7 +516,11 @@ export function explainMove(before: GameState, after: GameState, move: Move): Ex
       const name = on ? STATION_NAME[on] : gone ? STATION_NAME[gone] : "";
       if (on) {
         const staffed = [0, 1, 2, 3, 4].some((day) => crewAt(after, secondOf(on), day).length > 0);
-        effects.push({ label: `${name} 2`, text: staffed ? "Ready to work" : "Nobody at it yet. It makes nothing", tone: staffed ? "good" : "bad" });
+        effects.push({
+          label: `${name} 2`,
+          text: staffed ? "Ready to work" : "Nobody at it yet. It makes nothing",
+          tone: staffed ? "good" : "bad"
+        });
       }
       const moved = ripple(null);
       if (moved === 0) effects.push({ label: "Jobs", text: "None finishes on a different day", tone: "plain" });
@@ -495,12 +542,22 @@ export function explainMove(before: GameState, after: GameState, move: Move): Ex
       const name = item?.name ?? move.itemId;
       const tickets = (state: GameState) => {
         const orders = currentPlan(state).items.find((entry) => entry.itemId === move.itemId)?.plannedOrders ?? [];
-        return { count: orders.length, units: orders.reduce((sum, order) => sum + order.quantity, 0), first: orders.map((order) => order.releaseDate).sort()[0] ?? null };
+        return {
+          count: orders.length,
+          units: orders.reduce((sum, order) => sum + order.quantity, 0),
+          first: orders.map((order) => order.releaseDate).sort()[0] ?? null
+        };
       };
       const [then, next] = [tickets(before), tickets(after)];
-      const say = (t: typeof then) => (t.count === 0 ? "None" : `${t.count} ${t.count === 1 ? "ticket" : "tickets"}, ${t.units} in all`);
+      const say = (t: typeof then) =>
+        t.count === 0 ? "None" : `${t.count} ${t.count === 1 ? "ticket" : "tickets"}, ${t.units} in all`;
       if (item && old && item.policy.reorderingPolicy !== old.policy.reorderingPolicy) {
-        effects.push({ label: "Reorder rule", text: REORDER_NAME[item.policy.reorderingPolicy], was: REORDER_NAME[old.policy.reorderingPolicy], tone: "plain" });
+        effects.push({
+          label: "Reorder rule",
+          text: REORDER_NAME[item.policy.reorderingPolicy],
+          was: REORDER_NAME[old.policy.reorderingPolicy],
+          tone: "plain"
+        });
       }
       effects.push({
         label: `Tickets for ${name}`,
@@ -508,9 +565,15 @@ export function explainMove(before: GameState, after: GameState, move: Move): Ex
         was: say(then) === say(next) ? undefined : say(then),
         tone: "plain"
       });
-      const due = (t: typeof then, state: GameState) => (t.first === null ? null : t.first <= state.scenario.today ? "now" : t.first);
+      const due = (t: typeof then, state: GameState) =>
+        t.first === null ? null : t.first <= state.scenario.today ? "now" : t.first;
       if (next.first && due(next, after) !== due(then, before)) {
-        effects.push({ label: "First ticket", text: next.first <= after.scenario.today ? "Do it now" : `Do it by ${dayLabel(next.first)}`, was: then.first ? (then.first <= before.scenario.today ? "now" : dayLabel(then.first)) : undefined, tone: "plain" });
+        effects.push({
+          label: "First ticket",
+          text: next.first <= after.scenario.today ? "Do it now" : `Do it by ${dayLabel(next.first)}`,
+          was: then.first ? (then.first <= before.scenario.today ? "now" : dayLabel(then.first)) : undefined,
+          tone: "plain"
+        });
       }
       tail();
       const policy = item?.policy;
@@ -532,7 +595,8 @@ export function explainMove(before: GameState, after: GameState, move: Move): Ex
       return {
         verb: "Declined",
         title: card ? `${card.customer}: ${count(card.quantity, itemName(card.itemId))}` : move.orderId,
-        lesson: "An order you cannot ship on time costs more late than it costs to turn down. The planner drops it from the tickets.",
+        lesson:
+          "An order you cannot ship on time costs more late than it costs to turn down. The planner drops it from the tickets.",
         effects,
         where: "ship",
         touched: [move.orderId]
@@ -560,7 +624,11 @@ export function explainMove(before: GameState, after: GameState, move: Move): Ex
  * the week the order is needed. Demand from other jobs is what makes a part worth buying.
  */
 export function whyOrdered(
-  item: { itemId?: string; rows: { orderDemand: number; forecastDemand: number; dependentDemand: number; openSupply?: number }[]; plannedOrders?: { week: number; quantity: number }[] },
+  item: {
+    itemId?: string;
+    rows: { orderDemand: number; forecastDemand: number; dependentDemand: number; openSupply?: number }[];
+    plannedOrders?: { week: number; quantity: number }[];
+  },
   order: { week: number },
   /** What is on the shelf now, and whether the item is made here or bought. With it the reason shows its sum. */
   have?: { onHand: number; made: boolean }
@@ -568,7 +636,8 @@ export function whyOrdered(
   // Firm demand for something the shop sells is customer orders; for a part it is jobs already released.
   const sold = item.itemId === undefined || (SELLABLE as readonly string[]).includes(item.itemId);
   const upTo = item.rows.slice(0, Math.max(0, order.week) + 1);
-  const sum = (pick: (row: (typeof upTo)[number]) => number) => Math.round(upTo.reduce((total, row) => total + pick(row), 0));
+  const sum = (pick: (row: (typeof upTo)[number]) => number) =>
+    Math.round(upTo.reduce((total, row) => total + pick(row), 0));
   const customers = sum((row) => row.orderDemand);
   const parts = sum((row) => row.dependentDemand);
   const forecast = sum((row) => row.forecastDemand);
@@ -578,15 +647,20 @@ export function whyOrdered(
     forecast > 0 ? `the forecast expects ${forecast}` : ""
   ].filter(Boolean);
   if (reasons.length === 0) return "It keeps enough on the shelf.";
-  const text = reasons.length === 1 ? reasons[0]! : `${reasons.slice(0, -1).join(", ")} and ${reasons[reasons.length - 1]}`;
+  const text =
+    reasons.length === 1 ? reasons[0]! : `${reasons.slice(0, -1).join(", ")} and ${reasons[reasons.length - 1]}`;
   if (!have) return `By then ${text}. What you have and what is on the way do not cover that.`;
   // The planner's sum, said out loud: what is needed, less the shelf and what is already coming.
   const coming = sum((row) => row.openSupply ?? 0);
   const onHand = Math.round(have.onHand);
   const gap = customers + parts + forecast - onHand - coming;
-  const earlier = Math.round((item.plannedOrders ?? []).filter((other) => other.week < order.week).reduce((total, other) => total + other.quantity, 0));
-  const count = (n: number) => (n === 0 ? "none" : String(n));
-  const stock = `You have ${count(onHand)} on the shelf and ${count(coming)} ${have.made ? "being made" : "on the way"}`;
+  const earlier = Math.round(
+    (item.plannedOrders ?? [])
+      .filter((other) => other.week < order.week)
+      .reduce((total, other) => total + other.quantity, 0)
+  );
+  const orNone = (n: number) => (n === 0 ? "none" : String(n));
+  const stock = `You have ${orNone(onHand)} on the shelf and ${orNone(coming)} ${have.made ? "being made" : "on the way"}`;
   if (gap <= 0) return `By then ${text}. ${stock}, which leaves too few spare on the shelf.`;
   return `By then ${text}. ${stock}, so you are ${gap} short${earlier > 0 ? `; earlier tickets cover ${Math.min(earlier, gap)} of that` : ""}.`;
 }
@@ -623,7 +697,7 @@ export function stationCapacity(state: GameState): StationCapacity[] {
       op.start === null || !op.workCenterId ? op.processId === stationId : op.workCenterId === stationId;
     let booked = 0;
     let later = 0;
-    const days = [0, 1, 2, 3, 4, 5].map((day) => ({
+    const dayRows = [0, 1, 2, 3, 4, 5].map((day) => ({
       hours: within(windows, schedule.now + day * DAY_MS, schedule.now + (day + 1) * DAY_MS),
       booked: 0
     }));
@@ -633,7 +707,7 @@ export function stationCapacity(state: GameState): StationCapacity[] {
         later += op.durationHours;
         continue;
       }
-      days.forEach((day, index) => {
+      dayRows.forEach((day, index) => {
         const from = schedule.now + index * DAY_MS;
         day.booked += within(windows, Math.max(op.start!, from), Math.min(op.end!, from + DAY_MS));
       });
@@ -649,7 +723,7 @@ export function stationCapacity(state: GameState): StationCapacity[] {
       hours: within(windows, schedule.now, end),
       booked,
       later,
-      days
+      days: dayRows
     };
   });
 }

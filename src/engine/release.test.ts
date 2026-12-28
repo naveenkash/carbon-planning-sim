@@ -39,9 +39,7 @@ const bikes = () =>
     ],
     processes: [{ id: "assembly", name: "Assembly", workCenterIds: ["bench"] }],
     workCenters: [{ id: "bench", name: "Bench", alwaysOn: false, shifts: [] }],
-    salesOrders: [
-      { id: "so1", itemId: "bike", quantity: 4, promisedDate: "2027-02-10" }
-    ]
+    salesOrders: [{ id: "so1", itemId: "bike", quantity: 4, promisedDate: "2027-02-10" }]
   });
 
 const planFor = (scenario: ReturnType<typeof bikes>, itemId: string) =>
@@ -74,20 +72,14 @@ describe("releasePlannedOrder", () => {
     const before = bikes();
     const order = planFor(before, "bike").plannedOrders[0]!;
     const total = (scenario: ReturnType<typeof bikes>) =>
-      planFor(scenario, "wheel").rows.reduce(
-        (sum, row) => sum + row.orderDemand + row.dependentDemand,
-        0
-      );
+      planFor(scenario, "wheel").rows.reduce((sum, row) => sum + row.orderDemand + row.dependentDemand, 0);
     expect(total(before)).toBe(12);
     expect(total(releasePlannedOrder(before, order))).toBe(12);
   });
 
   it("gives the job's operations the scrap units too", () => {
     const before = bikes();
-    const after = releasePlannedOrder(
-      before,
-      planFor(before, "bike").plannedOrders[0]!
-    );
+    const after = releasePlannedOrder(before, planFor(before, "bike").plannedOrders[0]!);
     expect(scheduleScenario(after).operations[0]!.durationHours).toBe(6);
   });
 
@@ -95,9 +87,7 @@ describe("releasePlannedOrder", () => {
     const before = bikes();
     const order = planFor(before, "wheel").plannedOrders[0]!;
     const after = releasePlannedOrder(before, order);
-    expect(after.purchaseOrders).toEqual([
-      { id: "PO-1", itemId: "wheel", quantity: 12, dueDate: order.dueDate }
-    ]);
+    expect(after.purchaseOrders).toEqual([{ id: "PO-1", itemId: "wheel", quantity: 12, dueDate: order.dueDate }]);
     const wheel = planFor(after, "wheel");
     expect(wheel.plannedOrders).toEqual([]);
     expect(wheel.messages).toEqual([]);

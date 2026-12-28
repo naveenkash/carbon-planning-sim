@@ -61,7 +61,13 @@ export function ticketsFor(state: GameState, plan: PlanResult): Map<string, Tick
       // Expected sales count after the real orders of their week.
       ...planned.rows.flatMap((row, week) =>
         row.forecastDemand > 0 && plan.weeks[week]
-          ? [{ day: `${plan.weeks[week]!.endDate}~`, quantity: row.forecastDemand, source: { type: "forecast" as const, quantity: 0 } }]
+          ? [
+              {
+                day: `${plan.weeks[week]!.endDate}~`,
+                quantity: row.forecastDemand,
+                source: { type: "forecast" as const, quantity: 0 }
+              }
+            ]
           : []
       ),
       ...(partNeeds.get(itemId) ?? [])
@@ -70,7 +76,9 @@ export function ticketsFor(state: GameState, plan: PlanResult): Map<string, Tick
     const onHand = items.find((item) => item.id === itemId)?.onHand ?? 0;
     const supplies: Supply[] = [
       { day: "", quantity: onHand, ticketId: null },
-      ...purchaseOrders.filter((po) => po.itemId === itemId).map((po) => ({ day: po.dueDate, quantity: po.quantity, ticketId: null })),
+      ...purchaseOrders
+        .filter((po) => po.itemId === itemId)
+        .map((po) => ({ day: po.dueDate, quantity: po.quantity, ticketId: null })),
       ...jobs
         .filter((job) => job.itemId === itemId)
         .map((job) => ({ day: job.dueDate ?? state.scenario.today, quantity: job.quantity, ticketId: null })),
@@ -95,7 +103,8 @@ export function ticketsFor(state: GameState, plan: PlanResult): Map<string, Tick
     }
     // What nothing asked for is there because of the pack size or the smallest order.
     for (const supply of supplies) {
-      if (supply.ticketId !== null && supply.quantity > 1e-9) result.get(supply.ticketId)!.push({ type: "extra", quantity: supply.quantity });
+      if (supply.ticketId !== null && supply.quantity > 1e-9)
+        result.get(supply.ticketId)!.push({ type: "extra", quantity: supply.quantity });
     }
 
     // Each ticket for this item needs its parts on the day it starts.
@@ -139,17 +148,21 @@ function add(list: TicketFor[], share: TicketFor) {
 export function jobIdsForItem(state: GameState, itemId: string): string[] {
   const { items, jobs } = state.scenario;
   const family = new Set<string>();
-  const add = (id: string) => {
+  const include = (id: string) => {
     if (family.has(id)) return;
     family.add(id);
-    for (const line of items.find((item) => item.id === id)?.bom ?? []) add(line.itemId);
+    for (const line of items.find((item) => item.id === id)?.bom ?? []) include(line.itemId);
   };
-  add(itemId);
+  include(itemId);
   return jobs.filter((job) => family.has(job.itemId)).map((job) => job.id);
 }
 
 export function orderIdsOf(sources: TicketFor[]): string[] {
   return [
-    ...new Set(sources.flatMap((source) => (source.type === "order" ? [source.orderId] : source.type === "ticket" ? source.orderIds : [])))
+    ...new Set(
+      sources.flatMap((source) =>
+        source.type === "order" ? [source.orderId] : source.type === "ticket" ? source.orderIds : []
+      )
+    )
   ];
 }

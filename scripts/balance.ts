@@ -1,16 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Plays many seeded runs with fixed strategies and prints how each scores.
 // Usage: pnpm balance [runs]
-import { score, stars } from "../src/game/economy.ts";
 import { addDays } from "../src/game/dates.ts";
-import {
-  advanceWeek,
-  applyMove,
-  currentPlan,
-  newGame,
-  releaseAllDue,
-  weekSchedule
-} from "../src/game/game.ts";
+import { score, stars } from "../src/game/economy.ts";
+import { advanceWeek, applyMove, currentPlan, newGame, releaseAllDue, weekSchedule } from "../src/game/game.ts";
 import type { GameState, Move } from "../src/game/types.ts";
 
 type Strategy = (state: GameState) => GameState;
@@ -32,15 +25,10 @@ const releaseEverything: Strategy = (state) => {
 const careful: Strategy = (start) => {
   let state = start;
   // With customers already waiting, do not promise next Friday to a new one.
-  const behind = state.orders.some(
-    (o) => !state.newOrderIds.includes(o.id) && o.promisedDate < state.scenario.today
-  );
+  const behind = state.orders.some((o) => !state.newOrderIds.includes(o.id) && o.promisedDate < state.scenario.today);
   if (behind) {
     for (const order of state.orders) {
-      if (
-        state.newOrderIds.includes(order.id) &&
-        order.promisedDate <= addDays(state.scenario.today, 11)
-      ) {
+      if (state.newOrderIds.includes(order.id) && order.promisedDate <= addDays(state.scenario.today, 11)) {
         state = play(state, { type: "decline", orderId: order.id });
       }
     }
@@ -52,9 +40,7 @@ const careful: Strategy = (start) => {
   for (const order of state.orders.filter((o) => o.promisedDate <= lastDay)) {
     const have = state.scenario.items.find((i) => i.id === order.itemId)?.onHand ?? 0;
     if (have >= order.quantity) continue;
-    const job = state.scenario.jobs.find(
-      (j) => j.itemId === order.itemId && j.deadlineType !== "ASAP"
-    );
+    const job = state.scenario.jobs.find((j) => j.itemId === order.itemId && j.deadlineType !== "ASAP");
     if (job && state.rushedThisWeek.length === 0) state = play(state, { type: "rush", jobId: job.id });
   }
   // Buy hours at the two bottlenecks, cheapest first, only while each shift
@@ -80,7 +66,7 @@ const strategies: Record<string, Strategy> = {
   "release everything": releaseEverything,
   // Releases a suggestion only in the week MRP says to.
   "by the book": releaseAllDue,
-  "careful": careful
+  careful: careful
 };
 
 const runs = Number(process.argv[2]) || 200;

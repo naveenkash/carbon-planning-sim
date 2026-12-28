@@ -4,13 +4,10 @@
 
 import { computeLowLevelCodes } from "@carbon/database/mrp-engine";
 import { round } from "@carbon/database/precision";
-import { planDemandForecast } from "@carbon/utils/planning-sizing";
 import { itemLocationSegmentKey } from "@carbon/planning/mrp/open-supply-orders.ts";
 import { planCompany } from "@carbon/planning/mrp/plan-company.ts";
-import type {
-  ChangeCandidate,
-  PlanningActionType
-} from "@carbon/planning/mrp/planning-action-types.ts";
+import type { ChangeCandidate, PlanningActionType } from "@carbon/planning/mrp/planning-action-types.ts";
+import { planDemandForecast } from "@carbon/utils/planning-sizing";
 import { SCENARIO_LOCATION, type Scenario } from "./scenario.ts";
 import { scenarioWeeks, toMrpInputs, weekId } from "./to-mrp-inputs.ts";
 
@@ -96,18 +93,10 @@ export function planScenario(scenario: Scenario): PlanResult {
     plannedSupply: 0,
     projected: 0
   });
-  const rowsByItem = new Map(
-    scenario.items.map((item) => [item.id, weeks.map(emptyRow)])
-  );
-  const add = (
-    itemId: string,
-    periodId: string,
-    field: Exclude<keyof ItemWeekRow, "projected">,
-    quantity: unknown
-  ) => {
+  const rowsByItem = new Map(scenario.items.map((item) => [item.id, weeks.map(emptyRow)]));
+  const add = (itemId: string, periodId: string, field: Exclude<keyof ItemWeekRow, "projected">, quantity: unknown) => {
     const index = weekIndex.get(periodId);
-    const row =
-      index === undefined ? undefined : rowsByItem.get(itemId)?.[index];
+    const row = index === undefined ? undefined : rowsByItem.get(itemId)?.[index];
     if (row) row[field] = round(row[field] + (Number(quantity) || 0), 4);
   };
 
@@ -120,9 +109,7 @@ export function planScenario(scenario: Scenario): PlanResult {
   // A forecast row is demand only for a policy that plans forecasts, and only
   // for the part the actuals around it did not consume.
   const plansForecast = new Set(
-    scenario.items
-      .filter((item) => planDemandForecast(item.policy.reorderingPolicy))
-      .map((item) => item.id)
+    scenario.items.filter((item) => planDemandForecast(item.policy.reorderingPolicy)).map((item) => item.id)
   );
   for (const row of scenario.forecasts) {
     if (!plansForecast.has(row.itemId)) continue;
@@ -162,12 +149,7 @@ export function planScenario(scenario: Scenario): PlanResult {
     let firstShortWeek: number | null = null;
     rows.forEach((row, index) => {
       stock = round(
-        stock +
-          row.openSupply +
-          row.plannedSupply -
-          row.orderDemand -
-          row.forecastDemand -
-          row.dependentDemand,
+        stock + row.openSupply + row.plannedSupply - row.orderDemand - row.forecastDemand - row.dependentDemand,
         4
       );
       row.projected = stock;
@@ -176,10 +158,7 @@ export function planScenario(scenario: Scenario): PlanResult {
 
     const key = itemLocationSegmentKey(item.id, SCENARIO_LOCATION);
     const candidateByKey = new Map(
-      (output.newSupplyByRow.get(key) ?? []).map((candidate) => [
-        candidate.plannedOrderKey,
-        candidate
-      ])
+      (output.newSupplyByRow.get(key) ?? []).map((candidate) => [candidate.plannedOrderKey, candidate])
     );
 
     return {
@@ -202,16 +181,14 @@ export function planScenario(scenario: Scenario): PlanResult {
           policyName: order.quantityTrace.policyName,
           triggerValues: order.quantityTrace.triggerValues
         })),
-      messages: (output.documentChangeActionsByRow.get(key) ?? []).map(
-        (action) => ({
-          itemId: item.id,
-          type: action.type,
-          orderId: action.purchaseOrderLineId ?? action.jobId,
-          quantity: action.suggestedQuantity,
-          suggestedDate: action.suggestedDate,
-          reason: action.reason
-        })
-      )
+      messages: (output.documentChangeActionsByRow.get(key) ?? []).map((action) => ({
+        itemId: item.id,
+        type: action.type,
+        orderId: action.purchaseOrderLineId ?? action.jobId,
+        quantity: action.suggestedQuantity,
+        suggestedDate: action.suggestedDate,
+        reason: action.reason
+      }))
     };
   });
 

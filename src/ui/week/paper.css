@@ -1,0 +1,321 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+/* The week's result as the front page of the shop's own paper: a serif masthead and
+   headline over the game's paper and ink. Colour appears only on a good or bad figure. */
+.paper-page {
+  --paper-serif: Georgia, "Iowan Old Style", "Times New Roman", serif;
+  display: flex;
+  flex-direction: column;
+  width: min(400px, 100%);
+  max-height: 80vh;
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: var(--lift);
+  overflow: clip;
+  transform-origin: 50% 100%;
+  animation: paper-arrive 0.6s var(--ease) both;
+}
+.paper-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 16px 18px 6px;
+  scrollbar-width: thin;
+}
+.paper-scroll > * {
+  animation: paper-set 0.5s var(--ease) both;
+  animation-delay: calc(0.18s + var(--paper-i, 0) * 40ms);
+}
+
+.paper-mast {
+  text-align: center;
+}
+.paper-mast h2 {
+  font: 700 21px/1.1 var(--paper-serif);
+  letter-spacing: -0.01em;
+  padding-bottom: 8px;
+}
+.paper-mast p {
+  display: flex;
+  justify-content: space-between;
+  padding: 4px 1px;
+  border-top: 3px double var(--ink);
+  border-bottom: 1px solid var(--ink);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+
+.paper-lead {
+  padding: 14px 0 12px;
+}
+.paper-lead h3 {
+  font: 700 25px/1.12 var(--paper-serif);
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+.paper-lead p {
+  margin-top: 7px;
+  font: 400 13.5px/1.45 var(--paper-serif);
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+.paper-page.paper-bad .paper-lead h3 {
+  color: var(--bad);
+}
+
+.paper-figures {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-top: 1px solid var(--rule-2);
+  border-bottom: 1px solid var(--rule-2);
+}
+.paper-figure {
+  display: grid;
+  gap: 1px;
+  padding: 9px 0 9px 12px;
+}
+.paper-figure:first-child {
+  padding-left: 0;
+  padding-right: 12px;
+  border-right: 1px solid var(--rule-2);
+}
+.paper-figure small {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.paper-now {
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+.paper-was {
+  font-size: 10.5px;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+.paper-was i {
+  font-style: normal;
+}
+.paper-was b {
+  margin-left: 6px;
+  font-weight: 700;
+}
+
+.paper-facts {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 6px;
+  margin: 10px 0 0;
+}
+.paper-facts > div {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 1px;
+  padding: 6px 8px 7px;
+  border: 1px solid var(--rule-2);
+  border-radius: 3px;
+}
+.paper-facts dt {
+  font-size: 10.5px;
+  line-height: 1.25;
+  color: var(--ink-2);
+}
+.paper-facts dd {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.paper-versus {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin-top: 10px;
+  padding: 9px 10px;
+  background: var(--paper-2);
+  border-radius: 3px;
+  color: var(--ink-2);
+}
+.paper-versus svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--ink-3);
+}
+.paper-versus p {
+  font-size: 12px;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+.paper-versus strong {
+  display: block;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+.paper-versus.paper-ahead strong {
+  color: var(--good);
+}
+.paper-versus.paper-behind strong {
+  color: var(--bad);
+}
+
+.paper-quotes {
+  display: grid;
+  gap: 9px;
+  margin-top: 12px;
+}
+.paper-quotes li {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding-left: 9px;
+  border-left: 2px solid var(--rule-2);
+}
+.paper-quotes li.paper-good {
+  border-left-color: var(--good);
+}
+.paper-quotes li.paper-bad {
+  border-left-color: var(--bad);
+}
+.paper-face {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+}
+.paper-quotes blockquote {
+  margin: 0;
+  min-width: 0;
+}
+.paper-quotes blockquote p {
+  font: italic 400 13.5px/1.38 var(--paper-serif);
+  text-wrap: pretty;
+}
+.paper-quotes cite {
+  display: block;
+  margin-top: 2px;
+  font-style: normal;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--ink-3);
+}
+
+.paper-story {
+  margin-top: 12px;
+  border-top: 1px solid var(--rule-2);
+}
+.paper-more {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 1px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.paper-more i {
+  width: 7px;
+  height: 7px;
+  margin-right: 3px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+  transition: transform 0.35s var(--ease);
+}
+.paper-more[aria-expanded="true"] i {
+  transform: translateY(1px) rotate(-135deg);
+}
+.paper-more:hover span {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.paper-more:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.paper-fold {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 0.45s var(--ease),
+    opacity 0.3s var(--ease);
+}
+.paper-fold.open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.paper-fold > div {
+  min-height: 0;
+  overflow: hidden;
+}
+/* Folded, nothing in it can be reached by the keyboard; it turns hidden only once it has closed. */
+.paper-fold:not(.open) > div {
+  visibility: hidden;
+  transition: visibility 0s 0.45s;
+}
+.paper-fold.open > div {
+  padding-bottom: 10px;
+}
+
+.paper-actions {
+  flex: none;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 10px 18px 14px;
+  border-top: 1px solid var(--rule);
+  background: var(--paper);
+}
+
+@keyframes paper-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(26px) scaleY(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes paper-set {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .paper,
+  .paper-scroll > * {
+    animation: none;
+  }
+  .paper-fold,
+  .paper-more i {
+    transition: none;
+  }
+}

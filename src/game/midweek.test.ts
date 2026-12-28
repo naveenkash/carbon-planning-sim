@@ -53,7 +53,9 @@ describe("stopTheClock", () => {
       expect(result.refused).toBe("The week has no working day left to change.");
     }
     // Thursday still has Friday.
-    expect(stopTheClock(monday, noon(monday, 3), { type: "assign", personId: "chen", stationId: "welder" }).refused).toBeUndefined();
+    expect(
+      stopTheClock(monday, noon(monday, 3), { type: "assign", personId: "chen", stationId: "welder" }).refused
+    ).toBeUndefined();
   });
 
   it("a refused move gives back the same Monday and the week as it was", () => {
@@ -66,11 +68,13 @@ describe("stopTheClock", () => {
 
   it("refuses a move that changes nothing, and a time outside the week", () => {
     const monday = shop();
-    expect(stopTheClock(monday, noon(monday, 1), { type: "assign", personId: "chen", stationId: "paint" }).refused).toBe(
-      "Chen is already at the Paint Booth for the rest of the week."
-    );
+    expect(
+      stopTheClock(monday, noon(monday, 1), { type: "assign", personId: "chen", stationId: "paint" }).refused
+    ).toBe("Chen is already at the Paint Booth for the rest of the week.");
     for (const at of [noon(monday, -1), noon(monday, 7), Number.NaN]) {
-      expect(stopTheClock(monday, at, { type: "saturday", stationId: "bench" }).refused).toBe("The clock can only stop inside this week.");
+      expect(stopTheClock(monday, at, { type: "saturday", stationId: "bench" }).refused).toBe(
+        "The clock can only stop inside this week."
+      );
     }
   });
 
@@ -92,7 +96,8 @@ describe("stopTheClock", () => {
     expect(result.refused).toBeUndefined();
     const [old, now] = [report(advanceWeek(monday)), report(result.state)];
     const saturday = addDays(monday.scenario.today, 5);
-    const opensSaturday = (week: WeekReport) => week.openHours.bench!.some((open) => new Date(open.start).toISOString().startsWith(saturday));
+    const opensSaturday = (week: WeekReport) =>
+      week.openHours.bench!.some((open) => new Date(open.start).toISOString().startsWith(saturday));
     expect(opensSaturday(old)).toBe(false);
     expect(opensSaturday(now)).toBe(true);
     expect(now.charges).toContainEqual({ label: "Saturday shift, Assembly Bench", amount: -OVERTIME_FEE.saturday });
@@ -101,12 +106,18 @@ describe("stopTheClock", () => {
 
   it("refuses a Saturday shift on Saturday, a second one, and one on top of evenings", () => {
     const monday = shop();
-    expect(stopTheClock(monday, noon(monday, 5), { type: "saturday", stationId: "bench" }).refused).toBe("Saturday has already begun.");
+    expect(stopTheClock(monday, noon(monday, 5), { type: "saturday", stationId: "bench" }).refused).toBe(
+      "Saturday has already begun."
+    );
     const once = stopTheClock(monday, noon(monday, 1), { type: "saturday", stationId: "bench" }).weekStart;
-    expect(stopTheClock(once, noon(once, 2), { type: "saturday", stationId: "bench" }).refused).toBe("The Assembly Bench already works this Saturday.");
+    expect(stopTheClock(once, noon(once, 2), { type: "saturday", stationId: "bench" }).refused).toBe(
+      "The Assembly Bench already works this Saturday."
+    );
     const evenings = applyMove(monday, { type: "overtime", stationId: "bench", shift: "evening" }).state;
     const refused = stopTheClock(evenings, noon(evenings, 1), { type: "saturday", stationId: "bench" });
-    expect(refused.refused).toBe("The Assembly Bench already works evenings this week. A station gets one kind of overtime.");
+    expect(refused.refused).toBe(
+      "The Assembly Bench already works evenings this week. A station gets one kind of overtime."
+    );
     expect(refused.weekStart.overtime.bench).toBe("evening");
   });
 
@@ -128,10 +139,18 @@ describe("stopTheClock", () => {
   it("refuses a truck that cannot come sooner, has arrived, was asked once, or is not open", () => {
     const monday = shop();
     // PO-1 is due Thursday: on Wednesday the day after is Thursday, which is no sooner.
-    expect(stopTheClock(monday, noon(monday, 2), { type: "expedite", poId: "PO-1" }).refused).toBe("That order already arrives as soon as it can.");
-    expect(due(stopTheClock(monday, noon(monday, 1), { type: "expedite", poId: "PO-1" }).weekStart, "PO-1")).toBe("2027-01-06");
-    expect(stopTheClock(monday, noon(monday, 3), { type: "expedite", poId: "PO-1" }).refused).toBe("That truck has already arrived.");
-    expect(stopTheClock(monday, noon(monday, 1), { type: "expedite", poId: "PO-99" }).refused).toBe("That purchase order is not open.");
+    expect(stopTheClock(monday, noon(monday, 2), { type: "expedite", poId: "PO-1" }).refused).toBe(
+      "That order already arrives as soon as it can."
+    );
+    expect(due(stopTheClock(monday, noon(monday, 1), { type: "expedite", poId: "PO-1" }).weekStart, "PO-1")).toBe(
+      "2027-01-06"
+    );
+    expect(stopTheClock(monday, noon(monday, 3), { type: "expedite", poId: "PO-1" }).refused).toBe(
+      "That truck has already arrived."
+    );
+    expect(stopTheClock(monday, noon(monday, 1), { type: "expedite", poId: "PO-99" }).refused).toBe(
+      "That purchase order is not open."
+    );
     // In planning a second press takes the request back; in the middle of the week it must not.
     const asked = applyMove(monday, { type: "expedite", poId: "PO-2" }).state;
     const again = stopTheClock(asked, noon(asked, 1), { type: "expedite", poId: "PO-2" });
@@ -142,7 +161,11 @@ describe("stopTheClock", () => {
   it("a second stop in the same week builds on the first", () => {
     const monday = shop();
     const first = stopTheClock(monday, noon(monday, 1), { type: "saturday", stationId: "bench" });
-    const second = stopTheClock(first.weekStart, noon(monday, 2), { type: "assign", personId: "chen", stationId: "welder" });
+    const second = stopTheClock(first.weekStart, noon(monday, 2), {
+      type: "assign",
+      personId: "chen",
+      stationId: "welder"
+    });
     expect(second.refused).toBeUndefined();
     expect(second.weekStart.overtime.bench).toBe("saturday");
     expect(second.weekStart.roster.chen![4]).toBe("welder");
@@ -158,7 +181,9 @@ describe("stopTheClock", () => {
     expect(result.weekStart).toBe(monday);
     expect(result.state).toEqual(advanceWeek(monday));
     // The refusal is true: played from Monday with that move, the days before Thursday come out differently.
-    const forced = advanceWeek(applyMove(monday, { type: "assign", personId: "dara", day: 4, stationId: "paint" }).state);
+    const forced = advanceWeek(
+      applyMove(monday, { type: "assign", personId: "dara", day: 4, stationId: "paint" }).state
+    );
     expect(past(report(forced), at)).not.toEqual(past(report(advanceWeek(monday)), at));
   });
 
@@ -181,7 +206,9 @@ describe("stopTheClock", () => {
     const truck = { poId: "PO-9", itemId: "wheel", quantity: 4, day: addDays(week.startDay, 1) };
     expect(samePast(week, { ...week, received: [truck, ...week.received] }, at)).toBe(false);
     // The same truck on the day the clock stopped, or later, is not the past.
-    expect(samePast(week, { ...week, received: [...week.received, { ...truck, day: addDays(week.startDay, 2) }] }, at)).toBe(true);
+    expect(
+      samePast(week, { ...week, received: [...week.received, { ...truck, day: addDays(week.startDay, 2) }] }, at)
+    ).toBe(true);
   });
 
   it("whatever the move and the moment, a move that is played leaves the past as it was", () => {
@@ -189,9 +216,16 @@ describe("stopTheClock", () => {
     const shops = new Map(seeds.map((seed) => [seed, shop(seed)]));
     const played = new Map(seeds.map((seed) => [seed, report(advanceWeek(shops.get(seed)!))]));
     const move: fc.Arbitrary<MidweekMove> = fc.oneof(
-      fc.record({ type: fc.constant("assign" as const), personId: fc.constantFrom(...CREW.map((person) => person.id)), stationId: fc.constantFrom(...STATIONS, null) }),
+      fc.record({
+        type: fc.constant("assign" as const),
+        personId: fc.constantFrom(...CREW.map((person) => person.id)),
+        stationId: fc.constantFrom(...STATIONS, null)
+      }),
       fc.record({ type: fc.constant("saturday" as const), stationId: fc.constantFrom(...STATIONS) }),
-      fc.record({ type: fc.constant("expedite" as const), poId: fc.constantFrom("PO-1", "PO-2", "PO-3", "PO-4", "PO-5") })
+      fc.record({
+        type: fc.constant("expedite" as const),
+        poId: fc.constantFrom("PO-1", "PO-2", "PO-3", "PO-4", "PO-5")
+      })
     );
     const seen = { assign: 0, saturday: 0, expedite: 0 };
     fc.assert(

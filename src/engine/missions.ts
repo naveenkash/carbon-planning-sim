@@ -5,13 +5,7 @@
 import { parseDate } from "@internationalized/date";
 import { type PlanResult, planScenario } from "./plan.ts";
 import { releasePlannedOrder } from "./release.ts";
-import {
-  emptyScenario,
-  type Scenario,
-  type ScenarioJob,
-  type ScenarioRoutingStep,
-  scenarioItem
-} from "./scenario.ts";
+import { emptyScenario, type Scenario, type ScenarioJob, type ScenarioRoutingStep, scenarioItem } from "./scenario.ts";
 import type { ScheduleResult } from "./schedule.ts";
 
 /** What a mission's goal reads: the scenario as edited, and both results. */
@@ -65,8 +59,7 @@ export type Mission = {
 
 // A Monday. Planning weeks start on Sunday, so week 1 starts on 10 January.
 const TODAY = "2027-01-04";
-const day = (offset: number) =>
-  parseDate(TODAY).add({ days: offset }).toString();
+const day = (offset: number) => parseDate(TODAY).add({ days: offset }).toString();
 
 const hours = (
   id: string,
@@ -88,11 +81,7 @@ const hours = (
   ...overrides
 });
 
-const job = (
-  id: string,
-  itemId: string,
-  overrides: Partial<ScenarioJob> = {}
-): ScenarioJob => ({
+const job = (id: string, itemId: string, overrides: Partial<ScenarioJob> = {}): ScenarioJob => ({
   id,
   itemId,
   quantity: 1,
@@ -109,14 +98,10 @@ const center = (id: string, name: string) => ({
   shifts: []
 });
 
-const shortItems = (plan: PlanResult) =>
-  plan.items.filter((item) => item.firstShortWeek !== null);
-const lateOrders = (plan: PlanResult) =>
-  plan.items.flatMap((item) => item.plannedOrders).filter((o) => o.isASAP);
+const shortItems = (plan: PlanResult) => plan.items.filter((item) => item.firstShortWeek !== null);
+const lateOrders = (plan: PlanResult) => plan.items.flatMap((item) => item.plannedOrders).filter((o) => o.isASAP);
 const names = (scenario: Scenario, ids: string[]) =>
-  ids
-    .map((id) => scenario.items.find((item) => item.id === id)?.name ?? id)
-    .join(", ");
+  ids.map((id) => scenario.items.find((item) => item.id === id)?.name ?? id).join(", ");
 
 /** No item runs short, and every planned order can still be released on time. */
 function coveredOnTime({ scenario, plan }: MissionState): MissionGoal {
@@ -134,10 +119,9 @@ function coveredOnTime({ scenario, plan }: MissionState): MissionGoal {
   if (late.length > 0) {
     return {
       met: false,
-      status: `A planned order should already have been released: ${names(
-        scenario,
-        [...new Set(late.map((order) => order.itemId))]
-      )}.`
+      status: `A planned order should already have been released: ${names(scenario, [
+        ...new Set(late.map((order) => order.itemId))
+      ])}.`
     };
   }
   return { met: true, status: "Every demand is covered and on time." };
@@ -149,9 +133,7 @@ function noLateJob({ schedule }: MissionState): MissionGoal {
   if (late.length > 0) {
     return {
       met: false,
-      status: `Late: ${late
-        .map((j) => `${j.jobId} ends ${j.projectedFinishDay}`)
-        .join(", ")}.`
+      status: `Late: ${late.map((j) => `${j.jobId} ends ${j.projectedFinishDay}`).join(", ")}.`
     };
   }
   return { met: true, status: "Every job finishes on time." };
@@ -182,15 +164,11 @@ const leadTime: Mission = {
         policy: { reorderingPolicy: "Demand-Based Reorder" }
       })
     ],
-    salesOrders: [
-      { id: "SO-1", itemId: "wheel", quantity: 20, promisedDate: day(21) }
-    ]
+    salesOrders: [{ id: "SO-1", itemId: "wheel", quantity: 20, promisedDate: day(21) }]
   }),
   goal: coveredOnTime,
-  answer: (scenario) =>
-    editItem(scenario, "wheel", (item) => ({ ...item, leadTimeDays: 14 })),
-  answerNote:
-    "A faster supplier: the lead time is now 14 days. Promising the order later works too."
+  answer: (scenario) => editItem(scenario, "wheel", (item) => ({ ...item, leadTimeDays: 14 })),
+  answerNote: "A faster supplier: the lead time is now 14 days. Promising the order later works too."
 };
 
 const reorderPolicies: Mission = {
@@ -236,8 +214,7 @@ const reorderPolicies: Mission = {
         demandAccumulationPeriod: 3
       }
     })),
-  answerNote:
-    "Demand-Based Reorder with an accumulation period of 3 weeks: one order covers three weeks of demand."
+  answerNote: "Demand-Based Reorder with an accumulation period of 3 weeks: one order covers three weeks of demand."
 };
 
 const lotSizing: Mission = {
@@ -255,17 +232,13 @@ const lotSizing: Mission = {
         policy: { reorderingPolicy: "Demand-Based Reorder" }
       })
     ],
-    salesOrders: [
-      { id: "SO-1", itemId: "chain", quantity: 60, promisedDate: day(30) }
-    ]
+    salesOrders: [{ id: "SO-1", itemId: "chain", quantity: 60, promisedDate: day(30) }]
   }),
   goal: (state) => {
     const covered = coveredOnTime(state);
     if (!covered.met) return covered;
     const planned = state.plan.items[0]?.plannedOrders ?? [];
-    const refused = planned.find(
-      (order) => order.quantity < 50 || order.quantity % 25 !== 0
-    );
+    const refused = planned.find((order) => order.quantity < 50 || order.quantity % 25 !== 0);
     if (refused) {
       return {
         met: false,
@@ -281,8 +254,7 @@ const lotSizing: Mission = {
       ...item,
       policy: { ...item.policy, minimumOrderQuantity: 50, orderMultiple: 25 }
     })),
-  answerNote:
-    "Minimum order quantity 50 and order multiple 25: the shortfall of 60 becomes an order of 75."
+  answerNote: "Minimum order quantity 50 and order multiple 25: the shortfall of 60 becomes an order of 75."
 };
 
 const bomExplosion: Mission = {
@@ -308,9 +280,7 @@ const bomExplosion: Mission = {
       scenarioItem({ id: "wheel", name: "Wheel", leadTimeDays: 14 }),
       scenarioItem({ id: "frame", name: "Frame", leadTimeDays: 35 })
     ],
-    salesOrders: [
-      { id: "SO-1", itemId: "bike", quantity: 10, promisedDate: day(37) }
-    ]
+    salesOrders: [{ id: "SO-1", itemId: "bike", quantity: 10, promisedDate: day(37) }]
   }),
   goal: coveredOnTime,
   answer: (scenario) => ({
@@ -353,15 +323,10 @@ const forecastConsumption: Mission = {
       week,
       quantity: 20
     })),
-    salesOrders: [
-      { id: "SO-1", itemId: "saddle", quantity: 30, promisedDate: day(70) }
-    ]
+    salesOrders: [{ id: "SO-1", itemId: "saddle", quantity: 30, promisedDate: day(70) }]
   }),
   goal: ({ plan }) => {
-    const total = (plan.items[0]?.rows ?? []).reduce(
-      (sum, row) => sum + row.orderDemand + row.forecastDemand,
-      0
-    );
+    const total = (plan.items[0]?.rows ?? []).reduce((sum, row) => sum + row.orderDemand + row.forecastDemand, 0);
     return total === 80
       ? { met: true, status: "The order replaced 30 of the forecast." }
       : { met: false, status: `Total demand is ${total}, not 80.` };
@@ -373,8 +338,7 @@ const forecastConsumption: Mission = {
       promisedDate: day(23)
     }))
   }),
-  answerNote:
-    "The order is now promised in week 3. It consumes 20 from week 3 and 10 from week 2."
+  answerNote: "The order is now promised in week 3. It consumes 20 from week 3 and 10 from week 2."
 };
 
 const expedite: Mission = {
@@ -392,12 +356,8 @@ const expedite: Mission = {
         policy: { reorderingPolicy: "Demand-Based Reorder" }
       })
     ],
-    salesOrders: [
-      { id: "SO-1", itemId: "tyre", quantity: 40, promisedDate: day(23) }
-    ],
-    purchaseOrders: [
-      { id: "PO-1", itemId: "tyre", quantity: 40, dueDate: day(44) }
-    ]
+    salesOrders: [{ id: "SO-1", itemId: "tyre", quantity: 40, promisedDate: day(23) }],
+    purchaseOrders: [{ id: "PO-1", itemId: "tyre", quantity: 40, dueDate: day(44) }]
   }),
   goal: (state) => {
     const covered = coveredOnTime(state);
@@ -436,15 +396,12 @@ const timeFence: Mission = {
         policy: { reorderingPolicy: "Demand-Based Reorder" }
       })
     ],
-    salesOrders: [
-      { id: "SO-1", itemId: "grip", quantity: 12, promisedDate: day(8) }
-    ]
+    salesOrders: [{ id: "SO-1", itemId: "grip", quantity: 12, promisedDate: day(8) }]
   }),
   goal: ({ scenario, plan }) => {
     const fence = day(14);
     const planned = plan.items.flatMap((item) => item.plannedOrders);
-    if (planned.length === 0)
-      return { met: false, status: "Nothing is planned." };
+    if (planned.length === 0) return { met: false, status: "Nothing is planned." };
     const inside = planned.find((order) => order.releaseDate < fence);
     if (inside) {
       return {
@@ -452,15 +409,12 @@ const timeFence: Mission = {
         status: `An order is released on ${inside.releaseDate}, inside the two weeks.`
       };
     }
-    const fenced = scenario.items.every(
-      (item) => (item.timeFenceDays ?? 0) >= 14
-    );
+    const fenced = scenario.items.every((item) => (item.timeFenceDays ?? 0) >= 14);
     return fenced
       ? { met: true, status: "No new order is released inside the fence." }
       : { met: false, status: "Use the time fence, not the dates." };
   },
-  answer: (scenario) =>
-    editItem(scenario, "grip", (item) => ({ ...item, timeFenceDays: 14 })),
+  answer: (scenario) => editItem(scenario, "grip", (item) => ({ ...item, timeFenceDays: 14 })),
   answerNote:
     "The item's planning time fence is 14 days. The order moved to the end of the fence, so stock runs short until then: a fence trades reaction for stability."
 };
@@ -533,25 +487,16 @@ const withPrevious: Mission = {
       { id: "drill", name: "Drilling", workCenterIds: ["drill-1"] },
       { id: "paint", name: "Painting", workCenterIds: ["paint-1"] }
     ],
-    workCenters: [
-      center("saw-1", "Saw"),
-      center("drill-1", "Drill"),
-      center("paint-1", "Paint Booth")
-    ],
-    jobs: [
-      job("J-1", "frame", { deadlineType: "Hard Deadline", dueDate: TODAY })
-    ]
+    workCenters: [center("saw-1", "Saw"), center("drill-1", "Drill"), center("paint-1", "Paint Booth")],
+    jobs: [job("J-1", "frame", { deadlineType: "Hard Deadline", dueDate: TODAY })]
   }),
   goal: noLateJob,
   answer: (scenario) =>
     editItem(scenario, "frame", (item) => ({
       ...item,
-      routing: item.routing.map((step) =>
-        step.id === "drill" ? { ...step, order: "With Previous" } : step
-      )
+      routing: item.routing.map((step) => (step.id === "drill" ? { ...step, order: "With Previous" } : step))
     })),
-  answerNote:
-    "Drill is now With Previous, so it runs while the frame is cut. Paint starts when both are done."
+  answerNote: "Drill is now With Previous, so it runs while the frame is cut. Paint starts when both are done."
 };
 
 const jobOrderMission: Mission = {
@@ -592,8 +537,7 @@ const jobOrderMission: Mission = {
     ...scenario,
     jobs: scenario.jobs.map((j) => (j.id === "J-2" ? { ...j, priority: 0 } : j))
   }),
-  answerNote:
-    "J-2 has priority 0. Deadline type and due date were equal, so priority decided."
+  answerNote: "J-2 has priority 0. Deadline type and due date were equal, so priority decided."
 };
 
 const calendars: Mission = {
@@ -615,9 +559,7 @@ const calendars: Mission = {
     processes: [{ id: "press", name: "Pressing", workCenterIds: ["press-1"] }],
     workCenters: [center("press-1", "Press")],
     holidays: [day(1)],
-    jobs: [
-      job("J-1", "crank", { deadlineType: "Hard Deadline", dueDate: day(2) })
-    ]
+    jobs: [job("J-1", "crank", { deadlineType: "Hard Deadline", dueDate: day(2) })]
   }),
   goal: noLateJob,
   answer: (scenario) => ({
@@ -627,8 +569,7 @@ const calendars: Mission = {
       alwaysOn: true
     }))
   }),
-  answerNote:
-    "The press is always on, so it runs through the night and the holiday. A longer shift works too."
+  answerNote: "The press is always on, so it runs through the night and the holiday. A longer shift works too."
 };
 
 const alternates: Mission = {
@@ -649,9 +590,7 @@ const alternates: Mission = {
     ],
     processes: [{ id: "mill", name: "Milling", workCenterIds: ["mill-1"] }],
     workCenters: [center("mill-1", "Mill 1"), center("mill-2", "Mill 2")],
-    jobs: ["J-1", "J-2", "J-3"].map((id) =>
-      job(id, "plate", { deadlineType: "Hard Deadline", dueDate: day(1) })
-    )
+    jobs: ["J-1", "J-2", "J-3"].map((id) => job(id, "plate", { deadlineType: "Hard Deadline", dueDate: day(1) }))
   }),
   goal: noLateJob,
   answer: (scenario) => ({
@@ -696,15 +635,11 @@ const rushOrder: Mission = {
       { id: "assembly", name: "Assembly", workCenterIds: ["bench-1"] }
     ],
     workCenters: [center("weld-1", "Welder"), center("bench-1", "Bench")],
-    salesOrders: [
-      { id: "SO-1", itemId: "trailer", quantity: 6, promisedDate: day(14) }
-    ],
+    salesOrders: [{ id: "SO-1", itemId: "trailer", quantity: 6, promisedDate: day(14) }],
     jobs: [job("J-1", "rack", { deadlineType: "ASAP" })]
   }),
   goal: (state) => {
-    const trailerJobs = state.scenario.jobs.filter(
-      (j) => j.itemId === "trailer"
-    );
+    const trailerJobs = state.scenario.jobs.filter((j) => j.itemId === "trailer");
     if (trailerJobs.length === 0) {
       return { met: false, status: "The trailer order is still only planned." };
     }
@@ -719,9 +654,7 @@ const rushOrder: Mission = {
     const released = order ? releasePlannedOrder(scenario, order) : scenario;
     return {
       ...released,
-      jobs: released.jobs.map((j) =>
-        j.itemId === "rack" ? { ...j, deadlineType: "No Deadline" as const } : j
-      )
+      jobs: released.jobs.map((j) => (j.itemId === "rack" ? { ...j, deadlineType: "No Deadline" as const } : j))
     };
   },
   answerNote:
@@ -745,9 +678,7 @@ const all: Mission[] = [
 ];
 
 /** Every guided mission, in teaching order. */
-export const missions: Mission[] = MISSION_IDS.flatMap(
-  (id) => all.find((mission) => mission.id === id) ?? []
-);
+export const missions: Mission[] = MISSION_IDS.flatMap((id) => all.find((mission) => mission.id === id) ?? []);
 
 /** The mission with this id, or undefined. */
 export function findMission(id: string): Mission | undefined {
@@ -850,9 +781,7 @@ export const sandboxScenario: Scenario = emptyScenario(TODAY, {
     week,
     quantity: 5
   })),
-  purchaseOrders: [
-    { id: "PO-1", itemId: "wheel", quantity: 40, dueDate: day(30) }
-  ],
+  purchaseOrders: [{ id: "PO-1", itemId: "wheel", quantity: 40, dueDate: day(30) }],
   jobs: [
     job("J-1", "frame", {
       quantity: 6,

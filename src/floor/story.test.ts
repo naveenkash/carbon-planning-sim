@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { busyShop } from "../game/busy-shop.ts";
 import { describe, expect, it } from "vitest";
+import { busyShop } from "../game/busy-shop.ts";
 import { advanceWeek, applyMove, currentPlan, newGame } from "../game/game.ts";
 import type { GameState } from "../game/types.ts";
 import { playRange } from "./playback.ts";
@@ -93,7 +93,14 @@ describe("moves made with the clock stopped", () => {
   const noon = week.start + 2 * 24 * 3_600_000 + 12 * 3_600_000;
 
   it("tells a paid move at the time it was made, and a planned one as the week opens", () => {
-    const charged = { ...week, charges: [...week.charges, { label: "Saturday shift, Welder", amount: -120 }, { label: "Sooner delivery of PO-9", amount: -140 }] };
+    const charged = {
+      ...week,
+      charges: [
+        ...week.charges,
+        { label: "Saturday shift, Welder", amount: -120 },
+        { label: "Sooner delivery of PO-9", amount: -140 }
+      ]
+    };
     const planned = weekStory(charged);
     expect(planned.find((beat) => beat.title === "Saturday shift booked at the Welder")!.at).toBe(week.start);
     const stopped = weekStory(charged, undefined, [{ at: noon, charge: "Saturday shift, Welder" }]);
@@ -104,7 +111,11 @@ describe("moves made with the clock stopped", () => {
 
   it("gives a move that costs nothing a line of its own", () => {
     const told = weekStory(week, undefined, [{ at: noon, title: "Bruno is sent to the Saw", where: "saw" }]);
-    expect(told.find((beat) => beat.title === "Bruno is sent to the Saw")).toMatchObject({ at: noon, where: "saw", detail: "Your move, with the clock stopped." });
+    expect(told.find((beat) => beat.title === "Bruno is sent to the Saw")).toMatchObject({
+      at: noon,
+      where: "saw",
+      detail: "Your move, with the clock stopped."
+    });
     expect(weekStory(week).some((beat) => beat.title.includes("is sent"))).toBe(false);
   });
 });
@@ -201,14 +212,20 @@ describe("what a station waits for, and how hard it worked", () => {
 
   it("names the next job a station will take and where that job is now", () => {
     const later = week.slots.find((s) =>
-      week.slots.some((o) => o.jobId === s.jobId && o.stationId !== s.stationId && o.end <= s.start && o.end - o.start > 3_600_000)
+      week.slots.some(
+        (o) => o.jobId === s.jobId && o.stationId !== s.stationId && o.end <= s.start && o.end - o.start > 3_600_000
+      )
     )!;
-    const feeder = week.slots.find((o) => o.jobId === later.jobId && o.stationId !== later.stationId && o.end <= later.start)!;
+    const feeder = week.slots.find(
+      (o) => o.jobId === later.jobId && o.stationId !== later.stationId && o.end <= later.start
+    )!;
     const t = feeder.start + 60_000;
     const next = stationsAt(week, t)[later.stationId]!.next;
     expect(next).not.toBeNull();
     expect(next!.at).toBeGreaterThan(t);
-    const mine = week.slots.filter((s) => s.stationId === later.stationId && s.start > t).sort((a, b) => a.start - b.start)[0]!;
+    const mine = week.slots
+      .filter((s) => s.stationId === later.stationId && s.start > t)
+      .sort((a, b) => a.start - b.start)[0]!;
     expect(next!.jobId).toBe(mine.jobId);
     if (mine.jobId === later.jobId) expect(next!.from).toBe(feeder.stationId);
   });
@@ -273,7 +290,8 @@ describe("a station with nobody at it", () => {
       if (!order) break;
       state = applyMove(state, { type: "release", plannedOrderId: order.id }).state;
     }
-    for (const day of [2, 3]) state = applyMove(state, { type: "assign", personId: "dara", day, stationId: null }).state;
+    for (const day of [2, 3])
+      state = applyMove(state, { type: "assign", personId: "dara", day, stationId: null }).state;
     return advanceWeek(state);
   };
   const week = emptyWednesday(newGame(7)).history[0]!;

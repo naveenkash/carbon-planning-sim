@@ -16,8 +16,7 @@ const layout: Layout = {
 
 const start = dayToMs("2027-01-04");
 const at = (day: number, hour: number) => start + day * DAY_MS + hour * HOUR_MS;
-const week = () =>
-  [0, 1, 2, 3, 4].map((d) => ({ start: at(d, 8), end: at(d, 16) }));
+const week = () => [0, 1, 2, 3, 4].map((d) => ({ start: at(d, 8), end: at(d, 16) }));
 
 const report = (over: Partial<WeekReport> = {}): WeekReport => ({
   week: 0,
@@ -138,7 +137,11 @@ describe("frameAt", () => {
       for (let t = start; t < start + 3 * DAY_MS; t += 3 * 60_000) {
         const cart = frameAt(r, layout, t).actors.find((a) => a.key === "job:J-1");
         // It comes from and goes back to stock, where it fades in and out.
-        if (cart && before) expect(Math.hypot(cart.x - before.x, cart.y - before.y), `${slots.length} steps at ${(t - start) / HOUR_MS} h`).toBeLessThan(40);
+        if (cart && before)
+          expect(
+            Math.hypot(cart.x - before.x, cart.y - before.y),
+            `${slots.length} steps at ${(t - start) / HOUR_MS} h`
+          ).toBeLessThan(40);
         if (cart && !before) expect(Math.hypot(cart.x, cart.y)).toBeLessThan(40);
         before = cart;
       }
@@ -171,7 +174,11 @@ describe("frameAt", () => {
   });
 
   it("gives two carts that are done at one station, and two carried over to one, places of their own", () => {
-    const job = (id: string, stationId: string, from: number, to: number) => ({ ...slot(stationId, from, to), jobId: id, operationId: `${id}:${stationId}` });
+    const job = (id: string, stationId: string, from: number, to: number) => ({
+      ...slot(stationId, from, to),
+      jobId: id,
+      operationId: `${id}:${stationId}`
+    });
     // A and B are both cut on Monday and have nothing more this week
     const done = report({ slots: [job("A", "saw", at(0, 8), at(0, 10)), job("B", "saw", at(0, 10), at(0, 12))] });
     const parked = frameAt(done, layout, at(3, 9)).actors;
@@ -180,7 +187,12 @@ describe("frameAt", () => {
     expect(parked.map((actor) => actor.wait).sort()).toEqual([1, 2]);
     // C and D both began in an earlier week and both wait for the welder
     const carried = report({ slots: [job("C", "welder", start, at(0, 12)), job("D", "welder", start, at(0, 12))] });
-    const early = report({ slots: [{ ...job("C", "welder", at(0, 12), at(0, 14)), start: start - 1 }, { ...job("D", "welder", at(0, 14), at(0, 16)), start: start - 1 }] });
+    const early = report({
+      slots: [
+        { ...job("C", "welder", at(0, 12), at(0, 14)), start: start - 1 },
+        { ...job("D", "welder", at(0, 14), at(0, 16)), start: start - 1 }
+      ]
+    });
     for (const r of [carried, early]) {
       const waiting = frameAt(r, layout, start).actors;
       expect(new Set(waiting.map((actor) => actor.wait)).size, "each has its own place").toBe(waiting.length);
@@ -257,7 +269,10 @@ describe("watchSpans", () => {
 
   it("joins an evening shift to its day and adds a Saturday", () => {
     const r = report({
-      openHours: { saw: [...week(), { start: at(0, 16), end: at(0, 22) }, { start: at(5, 8), end: at(5, 16) }], welder: week() }
+      openHours: {
+        saw: [...week(), { start: at(0, 16), end: at(0, 22) }, { start: at(5, 8), end: at(5, 16) }],
+        welder: week()
+      }
     });
     const spans = watchSpans(r);
     expect(spans).toHaveLength(6);
@@ -319,7 +334,8 @@ describe("the forklift", () => {
 describe("a load's whole trip on the forklift", () => {
   const r = report({ received: [{ poId: "PO-1", itemId: "wheel", quantity: 8, day: "2027-01-06" }] });
   // the truck backs in at 10:30; the pallet is lifted at 10:45 and is down 2.5 hours later, at 13:15
-  const pallet = (hour: number) => frameAt(r, layout, at(2, hour)).actors.find((actor) => actor.key === "load:2027-01-06");
+  const pallet = (hour: number) =>
+    frameAt(r, layout, at(2, hour)).actors.find((actor) => actor.key === "load:2027-01-06");
   const fork = (hour: number) => frameAt(r, layout, at(2, hour)).forklift!;
 
   it("stands on the dock from the moment the truck is in, before anything lifts it", () => {
@@ -330,12 +346,12 @@ describe("a load's whole trip on the forklift", () => {
   });
 
   it("is lifted where it stands: the forks rise before the forklift moves off", () => {
-    const start = fork(10.75);
+    const began = fork(10.75);
     const mid = fork(11);
-    expect(start.lift).toBe(0);
+    expect(began.lift).toBe(0);
     expect(mid.lift).toBeGreaterThan(0);
     expect(mid.lift).toBeLessThan(1);
-    expect([mid.x, mid.y]).toEqual([start.x, start.y]);
+    expect([mid.x, mid.y]).toEqual([began.x, began.y]);
     const lifted = pallet(11)!;
     expect(lifted.carried).toBe(true);
     expect(lifted.x).toBeCloseTo(layout.spots.dock![0], 5);
@@ -406,7 +422,8 @@ describe("a truck's way in", () => {
       // sideways slip would show as a small dot product
       expect(Math.abs((dx * Math.cos(mid) + dy * Math.sin(mid)) / moved)).toBeGreaterThan(0.99);
     }
-    const last = steps.at(-1)!, before = steps.at(-20)!;
+    const last = steps.at(-1)!,
+      before = steps.at(-20)!;
     expect((last.at[0] - before.at[0]) * Math.cos(last.heading)).toBeLessThan(0);
   });
 
@@ -418,8 +435,13 @@ describe("a truck's way in", () => {
 
 describe("the two spots by the shelves", () => {
   const shelves: Layout = { ...layout, spots: { ...layout.spots, stock: [0, 0], stock_out: [-20, 0] } };
-  const job = (id: string, station: string, from: number, to: number) => ({ ...slot(station, from, to), jobId: id, operationId: `${id}:${station}` });
-  const cart = (r: WeekReport, t: number, id: string) => frameAt(r, shelves, t).actors.find((a) => a.key === `job:${id}`);
+  const job = (id: string, station: string, from: number, to: number) => ({
+    ...slot(station, from, to),
+    jobId: id,
+    operationId: `${id}:${station}`
+  });
+  const cart = (r: WeekReport, t: number, id: string) =>
+    frameAt(r, shelves, t).actors.find((a) => a.key === `job:${id}`);
 
   it("set out two jobs that start together one after the other, never both on the same floor", () => {
     const r = report({ slots: [job("J-1", "saw", at(1, 8), at(1, 12)), job("J-2", "welder", at(1, 8), at(1, 12))] });
@@ -466,4 +488,3 @@ describe("the two spots by the shelves", () => {
     expect(Math.hypot(arriving.x - -20, arriving.y)).toBeLessThan(1);
   });
 });
-

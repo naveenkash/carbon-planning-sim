@@ -3,13 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import {
-  findMission,
-  MISSION_IDS,
-  type Mission,
-  missions,
-  sandboxScenario
-} from "./missions.ts";
+import { findMission, MISSION_IDS, type Mission, missions, sandboxScenario } from "./missions.ts";
 import { planScenario } from "./plan.ts";
 import type { Scenario } from "./scenario.ts";
 import { scheduleScenario } from "./schedule.ts";
@@ -21,32 +15,29 @@ const judge = (mission: Mission, scenario: Scenario) =>
     schedule: scheduleScenario(scenario)
   });
 
-describe.each(missions.map((mission) => [mission.id, mission] as const))(
-  "mission %s",
-  (_id, mission) => {
-    it("starts unsolved and says what is wrong", () => {
-      const goal = judge(mission, mission.scenario);
-      expect(goal.met).toBe(false);
-      expect(goal.status).not.toBe("");
-    });
+describe.each(missions.map((mission) => [mission.id, mission] as const))("mission %s", (_id, mission) => {
+  it("starts unsolved and says what is wrong", () => {
+    const goal = judge(mission, mission.scenario);
+    expect(goal.met).toBe(false);
+    expect(goal.status).not.toBe("");
+  });
 
-    it("is solved by its own answer", () => {
-      const goal = judge(mission, mission.answer(mission.scenario));
-      expect(goal).toMatchObject({ met: true });
-    });
+  it("is solved by its own answer", () => {
+    const goal = judge(mission, mission.answer(mission.scenario));
+    expect(goal).toMatchObject({ met: true });
+  });
 
-    it("stays solved when the answer is applied twice", () => {
-      const once = mission.answer(mission.scenario);
-      expect(judge(mission, mission.answer(once)).met).toBe(true);
-    });
+  it("stays solved when the answer is applied twice", () => {
+    const once = mission.answer(mission.scenario);
+    expect(judge(mission, mission.answer(once)).met).toBe(true);
+  });
 
-    it("does not change the starting scenario when answered", () => {
-      const before = JSON.stringify(mission.scenario);
-      mission.answer(mission.scenario);
-      expect(JSON.stringify(mission.scenario)).toBe(before);
-    });
-  }
-);
+  it("does not change the starting scenario when answered", () => {
+    const before = JSON.stringify(mission.scenario);
+    mission.answer(mission.scenario);
+    expect(JSON.stringify(mission.scenario)).toBe(before);
+  });
+});
 
 describe("missions", () => {
   it("has one mission for every mission id, in that order", () => {
@@ -56,13 +47,9 @@ describe("missions", () => {
   it("the sandbox places every operation and plans every item", () => {
     const schedule = scheduleScenario(sandboxScenario);
     expect(schedule.operations.length).toBeGreaterThan(0);
-    expect(
-      schedule.operations.filter((operation) => operation.start === null)
-    ).toEqual([]);
+    expect(schedule.operations.filter((operation) => operation.start === null)).toEqual([]);
     const plan = planScenario(sandboxScenario);
-    expect(plan.items.map((item) => item.itemId).sort()).toEqual(
-      sandboxScenario.items.map((item) => item.id).sort()
-    );
+    expect(plan.items.map((item) => item.itemId).sort()).toEqual(sandboxScenario.items.map((item) => item.id).sort());
     expect(plan.cycleItemIds).toEqual([]);
   });
 
@@ -85,9 +72,7 @@ describe("missions", () => {
 
   it("the rush order mission is not solved by releasing alone", () => {
     const mission = findMission("rush-order")!;
-    const order = planScenario(mission.scenario).items.find(
-      (item) => item.itemId === "trailer"
-    )!.plannedOrders[0]!;
+    const order = planScenario(mission.scenario).items.find((item) => item.itemId === "trailer")!.plannedOrders[0]!;
     const released = {
       ...mission.scenario,
       jobs: [

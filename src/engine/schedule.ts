@@ -2,26 +2,18 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { parseDate } from "@internationalized/date";
 import { applyWorkCenterSelections } from "@carbon/planning/scheduling/apply-work-center-selections.ts";
 import type { CalendarWindow } from "@carbon/planning/scheduling/calendar-utils.ts";
 import { buildScheduledOperations } from "@carbon/planning/scheduling/date-calculator.ts";
 import { businessDayFromMs, DAY_MS } from "@carbon/planning/scheduling/date-utils.ts";
-import {
-  buildOperationDependencies,
-  DependencyGraphImpl
-} from "@carbon/planning/scheduling/dependency-manager.ts";
+import { buildOperationDependencies, DependencyGraphImpl } from "@carbon/planning/scheduling/dependency-manager.ts";
 import { remainingWorkHours } from "@carbon/planning/scheduling/duration-calculator.ts";
-import { type JobOrderRule, jobOrder } from "./job-order.ts";
 import {
   closeHolidays,
   resolveLocationWindows,
   resolveWorkCenterWindows
 } from "@carbon/planning/scheduling/machine-availability.ts";
-import {
-  calendarAdapters,
-  computeNeedByDates
-} from "@carbon/planning/scheduling/need-by-calculator.ts";
+import { calendarAdapters, computeNeedByDates } from "@carbon/planning/scheduling/need-by-calculator.ts";
 import {
   buildAbsencesByEmployee,
   buildAssignmentsByEmployee,
@@ -40,11 +32,7 @@ import {
   toOperationWithJobInfo
 } from "@carbon/planning/scheduling/priority-calculator.ts";
 import type { ReservationInterval } from "@carbon/planning/scheduling/slot-allocator.ts";
-import type {
-  BaseOperation,
-  JobOperationDependency,
-  ScheduledOperation
-} from "@carbon/planning/scheduling/types.ts";
+import type { BaseOperation, JobOperationDependency, ScheduledOperation } from "@carbon/planning/scheduling/types.ts";
 import {
   type FiniteSchedulingContext,
   type PoolEmployee,
@@ -52,11 +40,9 @@ import {
   WorkCenterSelector,
   workCenterPools
 } from "@carbon/planning/scheduling/work-center-selector.ts";
-import {
-  SCENARIO_LOCATION,
-  type Scenario,
-  type ScenarioJob
-} from "./scenario.ts";
+import { parseDate } from "@internationalized/date";
+import { type JobOrderRule, jobOrder } from "./job-order.ts";
+import { SCENARIO_LOCATION, type Scenario, type ScenarioJob } from "./scenario.ts";
 
 // The engine's own horizon (`SCHEDULING_HORIZON_DAYS`), restated because its
 // file also loads the database provider.
@@ -144,15 +130,11 @@ function operationsOf(job: ScenarioJob, scenario: Scenario): BaseOperation[] {
         laborUnit: step.laborUnit,
         machineTime: step.machineTime,
         machineUnit: step.machineUnit,
-        status:
-          quantityComplete > 0 ? ("In Progress" as const) : ("Ready" as const),
+        status: quantityComplete > 0 ? ("In Progress" as const) : ("Ready" as const),
         order: index + 1
       };
     })
-    .filter(
-      (operation) =>
-        operation.quantityComplete < Math.max(operation.operationQuantity, 1)
-    );
+    .filter((operation) => operation.quantityComplete < Math.max(operation.operationQuantity, 1));
 }
 
 const abilityOf = (processId: string) => `ability:${processId}`;
@@ -195,9 +177,7 @@ function peopleBoard(
     }))
   );
   const absentByEmployee = withHolidays(absences, employeeIds, holidayDates);
-  const present = rows.filter(
-    (row) => !absentByEmployee.get(row.employeeId)?.has(row.date)
-  );
+  const present = rows.filter((row) => !absentByEmployee.get(row.employeeId)?.has(row.date));
   const overtime = buildOvertimeByEmployee(present);
 
   const windowsByEmployee = new Map<string, CalendarWindow[]>();
@@ -218,16 +198,9 @@ function peopleBoard(
             holidayDates,
             timeZone
           );
-    const there = subtractAbsences(
-      own,
-      absences.get(person.id) ?? new Set(),
-      timeZone
-    );
+    const there = subtractAbsences(own, absences.get(person.id) ?? new Set(), timeZone);
     const extra = overtime.get(person.id);
-    windowsByEmployee.set(
-      person.id,
-      extra ? extendWindowsByOvertime(there, extra, timeZone) : there
-    );
+    windowsByEmployee.set(person.id, extra ? extendWindowsByOvertime(there, extra, timeZone) : there);
   }
 
   const employeesByAbility = new Map<string, PoolEmployee[]>();
@@ -254,10 +227,7 @@ function peopleBoard(
     requirementByProcess: new Map(
       scenario.processes
         .filter((process) => process.requiresAbility)
-        .map((process) => [
-          process.id,
-          { abilityId: abilityOf(process.id), abilityName: process.name }
-        ])
+        .map((process) => [process.id, { abilityId: abilityOf(process.id), abilityName: process.name }])
     )
   };
 }
@@ -356,9 +326,7 @@ export function scheduleScenario(scenario: Scenario): ScheduleResult {
     const operations = operationsOf(job, scenario);
     const scheduled = buildScheduledOperations(operations);
     const dependencies: JobOperationDependency[] = [];
-    for (const [operationId, dependsOn] of buildOperationDependencies(
-      operations
-    )) {
+    for (const [operationId, dependsOn] of buildOperationDependencies(operations)) {
       for (const dependsOnId of dependsOn) {
         dependencies.push({ operationId, dependsOnId, jobId: job.id });
       }
@@ -410,19 +378,12 @@ export function scheduleScenario(scenario: Scenario): ScheduleResult {
       timeZone,
       // Setup is paid once: a started operation books only the work left.
       operationsWithEvents: new Set(
-        operations.flatMap((operation) =>
-          operation.id && (operation.quantityComplete ?? 0) > 0
-            ? [operation.id]
-            : []
-        )
+        operations.flatMap((operation) => (operation.id && (operation.quantityComplete ?? 0) > 0 ? [operation.id] : []))
       )
     };
     const selector = new WorkCenterSelector(pools);
     selector.setFiniteContext(context);
-    const selections = selector.selectWorkCentersForOperations(
-      [...scheduled.values()],
-      { jobDueDate: dueDate }
-    );
+    const selections = selector.selectWorkCentersForOperations([...scheduled.values()], { jobDueDate: dueDate });
     const applied = applyWorkCenterSelections(scheduled, selections, timeZone);
     const planned = selector.getPlannedReservations();
 
@@ -463,10 +424,7 @@ export function scheduleScenario(scenario: Scenario): ScheduleResult {
           start: isPlaced ? reservation!.startAt : null,
           end: isPlaced ? reservation!.endAt : null,
           // What is left to book, by the rule the placement itself uses.
-          durationHours: remainingWorkHours(
-            operation,
-            context.operationsWithEvents.has(operation.id)
-          ).durationHours,
+          durationHours: remainingWorkHours(operation, context.operationsWithEvents.has(operation.id)).durationHours,
           needBy: needBy.get(operation.id) ?? null,
           hasConflict: operation.hasConflict,
           conflictReason: operation.conflictReason,
@@ -475,11 +433,7 @@ export function scheduleScenario(scenario: Scenario): ScheduleResult {
             ? [
                 ...new Set(
                   planned
-                    .filter(
-                      (booking) =>
-                        booking.resourceKind === "Employee" &&
-                        booking.operationId === operation.id
-                    )
+                    .filter((booking) => booking.resourceKind === "Employee" && booking.operationId === operation.id)
                     .map((booking) => booking.resourceId)
                 )
               ].sort()
@@ -489,8 +443,7 @@ export function scheduleScenario(scenario: Scenario): ScheduleResult {
     }
 
     const finish = projectedFinishMs(selections.values(), planned);
-    const finishDay =
-      finish === null ? null : businessDayFromMs(finish, timeZone);
+    const finishDay = finish === null ? null : businessDayFromMs(finish, timeZone);
     const previous = rows[sequence - 1];
     jobs.push({
       jobId: job.id,
@@ -506,15 +459,10 @@ export function scheduleScenario(scenario: Scenario): ScheduleResult {
   const priorities = calculatePrioritiesByWorkCenter(
     placed
       .filter(({ view }) => view.workCenterId !== null)
-      .map(({ job, operation }) =>
-        toOperationWithJobInfo(operation, job.priority, job.deadlineType)
-      )
+      .map(({ job, operation }) => toOperationWithJobInfo(operation, job.priority, job.deadlineType))
   );
 
-  const lastEnd = Math.max(
-    now,
-    ...jobs.map((job) => job.projectedFinish ?? now)
-  );
+  const lastEnd = Math.max(now, ...jobs.map((job) => job.projectedFinish ?? now));
   const displayEnd = Math.min(rangeEnd, lastEnd + 7 * DAY_MS);
   const openHours: Record<string, CalendarWindow[]> = {};
   for (const [workCenterId, windows] of calendars) {

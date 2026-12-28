@@ -115,10 +115,20 @@ describe("says", () => {
   it("uses what it is told about the order", () => {
     expect(says("Loop Delivery", "order", detail)).toContain("3 City Bikes");
     expect(says("Loop Delivery", "order", detail)).toContain("by Fri 22 Jan");
-    expect(says("Pedal & Co", "order", { quantity: 1, item: "Cargo Bike", day: "Fri 22 Jan" })).toContain("1 Cargo Bike");
+    expect(says("Pedal & Co", "order", { quantity: 1, item: "Cargo Bike", day: "Fri 22 Jan" })).toContain(
+      "1 Cargo Bike"
+    );
     expect(says("Pedal & Co", "order", { quantity: 1, item: "Cargo Bike", day: "Fri 22 Jan" })).not.toContain("Bikes");
-    expect([0, 1, 2, 3].map((quantity) => says("Campus Bikes", "late", { quantity, lateDays: 2 })).some((line) => line.includes("2 days late"))).toBe(true);
-    expect([0, 1, 2, 3].map((quantity) => says("Campus Bikes", "late", { quantity, lateDays: 1 })).some((line) => line.includes("1 day late"))).toBe(true);
+    expect(
+      [0, 1, 2, 3]
+        .map((quantity) => says("Campus Bikes", "late", { quantity, lateDays: 2 }))
+        .some((line) => line.includes("2 days late"))
+    ).toBe(true);
+    expect(
+      [0, 1, 2, 3]
+        .map((quantity) => says("Campus Bikes", "late", { quantity, lateDays: 1 }))
+        .some((line) => line.includes("1 day late"))
+    ).toBe(true);
   });
 
   it("sounds different for an easygoing, a steady and a strict customer", () => {

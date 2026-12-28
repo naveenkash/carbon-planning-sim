@@ -8,18 +8,11 @@
 import { parseAbsolute } from "@internationalized/date";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import {
-  emptyScenario,
-  type Scenario,
-  type ScenarioJob,
-  type ScenarioRoutingStep,
-  scenarioItem
-} from "./scenario.ts";
+import { emptyScenario, type Scenario, type ScenarioJob, type ScenarioRoutingStep, scenarioItem } from "./scenario.ts";
 import { scheduleScenario } from "./schedule.ts";
 
 const TODAY = "2027-01-06";
-const at = (iso: string) =>
-  parseAbsolute(`${iso}:00Z`, "UTC").toDate().getTime();
+const at = (iso: string) => parseAbsolute(`${iso}:00Z`, "UTC").toDate().getTime();
 
 const step = (
   id: string,
@@ -40,10 +33,7 @@ const step = (
   ...overrides
 });
 
-const job = (
-  id: string,
-  overrides: Partial<ScenarioJob> = {}
-): ScenarioJob => ({
+const job = (id: string, overrides: Partial<ScenarioJob> = {}): ScenarioJob => ({
   id,
   itemId: "part",
   quantity: 1,
@@ -62,10 +52,7 @@ const center = (id: string, overrides = {}) => ({
 });
 
 /** One Make item `part` with `routing`, and one work center per process. */
-function shop(
-  routing: ScenarioRoutingStep[],
-  scenario: Partial<Scenario> = {}
-): Scenario {
+function shop(routing: ScenarioRoutingStep[], scenario: Partial<Scenario> = {}): Scenario {
   const processIds = [...new Set(routing.map((s) => s.processId))];
   return emptyScenario(TODAY, {
     items: [scenarioItem({ id: "part", replenishment: "Make", routing })],
@@ -153,9 +140,7 @@ describe("scheduleScenario", () => {
         job("youngest")
       ]
     });
-    expect(
-      scheduleScenario(scenario).jobs.map((j) => [j.jobId, j.decidedBy])
-    ).toEqual([
+    expect(scheduleScenario(scenario).jobs.map((j) => [j.jobId, j.decidedBy])).toEqual([
       ["asap", null],
       ["monday", "deadlineType"],
       ["friday", "dueDate"],
@@ -177,9 +162,7 @@ describe("scheduleScenario", () => {
     // Wednesday, Thursday and Friday give 24 hours; the next 4 fall on Monday
     const routing = [step("cut", "saw", 28)];
     expect(op(shop(routing), "job1:cut").end).toBe(at("2027-01-11T12:00"));
-    expect(
-      op(shop(routing, { holidays: ["2027-01-07"] }), "job1:cut").end
-    ).toBe(at("2027-01-12T12:00"));
+    expect(op(shop(routing, { holidays: ["2027-01-07"] }), "job1:cut").end).toBe(at("2027-01-12T12:00"));
   });
 
   it("keeps an always-on work center running through nights and holidays", () => {
@@ -208,9 +191,7 @@ describe("scheduleScenario", () => {
 
   it("gives the work to the work center that finishes it first", () => {
     const scenario = shop([step("cut", "saw", 3)], {
-      processes: [
-        { id: "saw", name: "saw", workCenterIds: ["saw-1", "saw-2"] }
-      ],
+      processes: [{ id: "saw", name: "saw", workCenterIds: ["saw-1", "saw-2"] }],
       workCenters: [center("saw-1"), center("saw-2")],
       jobs: [job("job1"), job("job2"), job("job3")]
     });
@@ -218,9 +199,7 @@ describe("scheduleScenario", () => {
     const byId = new Map(result.operations.map((o) => [o.id, o]));
     expect(byId.get("job1:cut")!.start).toBe(at("2027-01-06T08:00"));
     expect(byId.get("job2:cut")!.start).toBe(at("2027-01-06T08:00"));
-    expect(byId.get("job2:cut")!.workCenterId).not.toBe(
-      byId.get("job1:cut")!.workCenterId
-    );
+    expect(byId.get("job2:cut")!.workCenterId).not.toBe(byId.get("job1:cut")!.workCenterId);
     expect(byId.get("job3:cut")!.start).toBe(at("2027-01-06T11:00"));
   });
 
@@ -261,9 +240,7 @@ describe("scheduleScenario", () => {
 
   it("targets the last operation at the job's due date and the others before it", () => {
     const scenario = shop([step("cut", "saw", 4), step("weld", "welder", 4)], {
-      jobs: [
-        job("job1", { deadlineType: "Hard Deadline", dueDate: "2027-01-20" })
-      ]
+      jobs: [job("job1", { deadlineType: "Hard Deadline", dueDate: "2027-01-20" })]
     });
     expect(op(scenario, "job1:weld").needBy).toBe("2027-01-20");
     expect(op(scenario, "job1:cut").needBy! < "2027-01-20").toBe(true);
@@ -281,9 +258,7 @@ describe("scheduleScenario", () => {
     expect(weld.start).toBeNull();
     expect(weld.workCenterId).toBeNull();
     expect(weld.hasConflict).toBe(true);
-    expect(weld.conflictReason).toBe(
-      "No work centers found for process Welding"
-    );
+    expect(weld.conflictReason).toBe("No work centers found for process Welding");
     expect(op(scenario, "job1:cut").start).toBe(at("2027-01-06T08:00"));
   });
 
@@ -334,9 +309,7 @@ describe("for any shop, scheduleScenario", () => {
     )
   });
 
-  const build = (
-    value: typeof shape extends fc.Arbitrary<infer T> ? T : never
-  ) =>
+  const build = (value: typeof shape extends fc.Arbitrary<infer T> ? T : never) =>
     emptyScenario(TODAY, {
       items: [
         scenarioItem({
@@ -354,18 +327,13 @@ describe("for any shop, scheduleScenario", () => {
         name: `p${index}`,
         workCenterIds: [`c${index}`]
       })),
-      workCenters: value.centers.map((alwaysOn, index) =>
-        center(`c${index}`, { alwaysOn })
-      ),
+      workCenters: value.centers.map((alwaysOn, index) => center(`c${index}`, { alwaysOn })),
       jobs: value.jobs.map((j, index) =>
         job(`job${index}`, {
           quantity: j.quantity,
           priority: j.priority,
           deadlineType: j.due === null ? "No Deadline" : "Hard Deadline",
-          dueDate:
-            j.due === null
-              ? null
-              : `2027-01-${String(6 + j.due).padStart(2, "0")}`
+          dueDate: j.due === null ? null : `2027-01-${String(6 + j.due).padStart(2, "0")}`
         })
       )
     });
@@ -429,10 +397,7 @@ describe("for any shop, scheduleScenario", () => {
 
 describe("scheduleScenario with work already done", () => {
   // TODAY is a Wednesday; the stock day is 08:00 to 16:00.
-  const routing = [
-    step("cut", "saw", 4, { setupTime: 2, laborUnit: "Hours/Piece" }),
-    step("weld", "welder", 3)
-  ];
+  const routing = [step("cut", "saw", 4, { setupTime: 2, laborUnit: "Hours/Piece" }), step("weld", "welder", 3)];
   const tenUnits = (quantityComplete?: Record<string, number>) =>
     shop(routing, {
       jobs: [job("job1", { quantity: 10, quantityComplete })]
@@ -445,14 +410,9 @@ describe("scheduleScenario with work already done", () => {
 
   it("books only the units left, and no setup, once one unit is through", () => {
     expect(op(tenUnits({ cut: 1 }), "job1:cut").durationHours).toBe(36);
-    expect(op(tenUnits({ cut: 9 }), "job1:cut").durationHours).toBeCloseTo(
-      4,
-      9
-    );
+    expect(op(tenUnits({ cut: 9 }), "job1:cut").durationHours).toBeCloseTo(4, 9);
     // the slot itself is that short: four hours from Wednesday 08:00
-    expect(op(tenUnits({ cut: 9 }), "job1:cut").end).toBe(
-      at("2027-01-06T12:00")
-    );
+    expect(op(tenUnits({ cut: 9 }), "job1:cut").end).toBe(at("2027-01-06T12:00"));
   });
 
   it("leaves a finished operation out, and the next one starts now", () => {
@@ -503,10 +463,7 @@ describe("scheduleScenario with work already done", () => {
 
   it("frees the machine a finished operation would have held", () => {
     const scenario = shop(routing, {
-      jobs: [
-        job("job1", { quantity: 10, quantityComplete: { cut: 10 } }),
-        job("job2", { quantity: 1 })
-      ]
+      jobs: [job("job1", { quantity: 10, quantityComplete: { cut: 10 } }), job("job2", { quantity: 1 })]
     });
     expect(op(scenario, "job2:cut").start).toBe(at("2027-01-06T08:00"));
   });
@@ -550,10 +507,7 @@ describe("scheduleScenario with people", () => {
   });
 
   it("runs the work on the day a person is assigned, and names the person", () => {
-    const cut = op(
-      staffed({ assignments: [at1("ana", "2027-01-07")] }),
-      "job1:cut"
-    );
+    const cut = op(staffed({ assignments: [at1("ana", "2027-01-07")] }), "job1:cut");
     expect(cut.start).toBe(at("2027-01-07T08:00"));
     expect(cut.end).toBe(at("2027-01-07T14:00"));
     expect(cut.operators).toEqual(["ana"]);
@@ -563,10 +517,7 @@ describe("scheduleScenario with people", () => {
     const cut = op(
       staffed(
         {
-          assignments: [
-            at1("ana", "2027-01-06"),
-            at1("ben", "2027-01-06")
-          ]
+          assignments: [at1("ana", "2027-01-06"), at1("ben", "2027-01-06")]
         },
         6,
         1
@@ -583,10 +534,7 @@ describe("scheduleScenario with people", () => {
     const cut = op(
       staffed(
         {
-          assignments: [
-            at1("ana", "2027-01-06"),
-            at1("ana", "2027-01-08")
-          ]
+          assignments: [at1("ana", "2027-01-06"), at1("ana", "2027-01-08")]
         },
         12
       ),
@@ -610,10 +558,7 @@ describe("scheduleScenario with people", () => {
   it("a split day gives the work center only the hours the person has there", () => {
     const cut = op(
       staffed({
-        assignments: [
-          at1("ana", "2027-01-06", { hours: 4 }),
-          at1("ana", "2027-01-07")
-        ]
+        assignments: [at1("ana", "2027-01-06", { hours: 4 }), at1("ana", "2027-01-07")]
       }),
       "job1:cut"
     );
@@ -634,10 +579,7 @@ describe("scheduleScenario with people", () => {
     };
     expect(op(staffed(base, 10), "job1:cut").end).toBe(at("2027-01-06T18:00"));
     // With no overtime the person leaves at 16:00 though the saw stays open.
-    const plain = staffed(
-      { ...base, assignments: [at1("ana", "2027-01-06"), at1("ana", "2027-01-07")] },
-      10
-    );
+    const plain = staffed({ ...base, assignments: [at1("ana", "2027-01-06"), at1("ana", "2027-01-07")] }, 10);
     expect(op(plain, "job1:cut").end).toBe(at("2027-01-07T10:00"));
   });
 
@@ -658,9 +600,7 @@ describe("scheduleScenario with people", () => {
   it("work that needs an ability waits for an assigned person who holds it", () => {
     const gated = (abilities: string[]) =>
       staffed({
-        processes: [
-          { id: "saw", name: "Sawing", workCenterIds: ["saw-1"], requiresAbility: true }
-        ],
+        processes: [{ id: "saw", name: "Sawing", workCenterIds: ["saw-1"], requiresAbility: true }],
         people: [person("ana", { abilities }), person("ben")],
         assignments: [at1("ana", "2027-01-06")]
       });
@@ -676,10 +616,7 @@ describe("scheduleScenario with people", () => {
     const scenario = shop([step("cut", "saw", 3), step("weld", "welder", 3)], {
       requiresStaffing: true,
       people: [person("ana")],
-      assignments: [
-        at1("ana", "2027-01-06"),
-        at1("ana", "2027-01-06", { workCenterId: "welder-1" })
-      ],
+      assignments: [at1("ana", "2027-01-06"), at1("ana", "2027-01-06", { workCenterId: "welder-1" })],
       items: [
         scenarioItem({ id: "part", replenishment: "Make", routing: [step("cut", "saw", 3)] }),
         scenarioItem({ id: "other", replenishment: "Make", routing: [step("weld", "welder", 3)] })

@@ -2,13 +2,8 @@
 // The vendored engine is Carbon's code. These stored results change only when
 // a sync brings in a Carbon change that plans or schedules differently; read
 // the difference, then update the snapshot on purpose.
+import { planScenario, releasePlannedOrder, type Scenario, scheduleScenario } from "@engine";
 import { describe, expect, it } from "vitest";
-import {
-  planScenario,
-  releasePlannedOrder,
-  type Scenario,
-  scheduleScenario
-} from "@engine";
 import { busyShop } from "./busy-shop.ts";
 
 /** A shop with enough going on for the plan and the schedule to have something to say. */
@@ -20,9 +15,7 @@ describe("the vendored Carbon engine", () => {
     expect(
       plan.items.map((item) => ({
         item: item.itemId,
-        orders: item.plannedOrders.map(
-          (o) => `${o.type} ${o.quantity} release ${o.releaseDate} due ${o.dueDate}`
-        )
+        orders: item.plannedOrders.map((o) => `${o.type} ${o.quantity} release ${o.releaseDate} due ${o.dueDate}`)
       }))
     ).toMatchSnapshot();
   });

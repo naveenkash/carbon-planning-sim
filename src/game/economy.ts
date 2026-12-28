@@ -40,8 +40,7 @@ export const GOODWILL_VALUE = 60;
 /** Below this the bank closes the shop. */
 export const BANKRUPT_AT = -3000;
 
-export const clampGoodwill = (value: number) =>
-  Math.max(0, Math.min(100, value));
+export const clampGoodwill = (value: number) => Math.max(0, Math.min(100, value));
 
 /** The run's score: cash in hand plus what the customers' trust is worth. */
 export function score(cash: number, goodwill: number): number {

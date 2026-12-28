@@ -17,9 +17,15 @@ const apart = (a: number[], b: number[]) => a[2]! <= b[0]! || b[2]! <= a[0]! || 
 
 describe("where work waits at a station", () => {
   it("gives every waiting cart or bike floor of its own", () => {
-    const all = Object.entries(WAITING).flatMap(([station, spots]) => spots.map((spot, i) => ({ name: `${station} ${i + 1}`, box: box(spot, station === "bench" ? SIZES.bike : SIZES.cart) })));
+    const all = Object.entries(WAITING).flatMap(([station, spots]) =>
+      spots.map((spot, i) => ({
+        name: `${station} ${i + 1}`,
+        box: box(spot, station === "bench" ? SIZES.bike : SIZES.cart)
+      }))
+    );
     for (let i = 0; i < all.length; i++)
-      for (let j = i + 1; j < all.length; j++) expect(apart(all[i]!.box, all[j]!.box), `${all[i]!.name} and ${all[j]!.name}`).toBe(true);
+      for (let j = i + 1; j < all.length; j++)
+        expect(apart(all[i]!.box, all[j]!.box), `${all[i]!.name} and ${all[j]!.name}`).toBe(true);
   });
 
   it("keeps a second machine's waiting work clear of the bench's", () => {

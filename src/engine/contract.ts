@@ -33,4 +33,30 @@ export const checks: [
   Same<typeof Engine.releasePlannedOrder, typeof Game.releasePlannedOrder>,
   Same<typeof Engine.plantTime, typeof Game.plantTime>,
   Same<typeof Engine.plantDays, typeof Game.plantDays>
-] = [true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true];
+] = [
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+  true
+];

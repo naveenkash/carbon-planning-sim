@@ -32,16 +32,7 @@ import {
   TRAINING_FEE
 } from "./economy.ts";
 import { rng } from "./rng.ts";
-import type {
-  Charge,
-  FloorSlot,
-  GameState,
-  Move,
-  MoveResult,
-  OrderCard,
-  Roster,
-  WeekReport
-} from "./types.ts";
+import type { Charge, FloorSlot, GameState, Move, MoveResult, OrderCard, Roster, WeekReport } from "./types.ts";
 import {
   baseOf,
   CREW,
@@ -68,13 +59,23 @@ const EVENING_HOURS = 6;
 
 /** Everyone at their home station, Monday to Friday. */
 /** Carbon's reorder policies, the simplest to read first. */
-export const REORDER_POLICIES = ["Demand-Based Reorder", "Fixed Reorder Quantity", "Maximum Quantity", "Manual Reorder"] as const satisfies readonly ReorderingPolicy[];
+export const REORDER_POLICIES = [
+  "Demand-Based Reorder",
+  "Fixed Reorder Quantity",
+  "Maximum Quantity",
+  "Manual Reorder"
+] as const satisfies readonly ReorderingPolicy[];
 export const MAX_REORDER_NUMBER = 500;
 /** The level and the order size a reorder rule starts from, before the pack size rounds it up. */
 const REORDER_START = 12;
 
 /** Carbon's deadline types, in the order its scheduler takes jobs. */
-export const DEADLINE_TYPES = ["ASAP", "Hard Deadline", "Soft Deadline", "No Deadline"] as const satisfies readonly DeadlineType[];
+export const DEADLINE_TYPES = [
+  "ASAP",
+  "Hard Deadline",
+  "Soft Deadline",
+  "No Deadline"
+] as const satisfies readonly DeadlineType[];
 /** A job starts in the middle, so it can be moved ahead of others as well as behind them. */
 export const DEFAULT_PRIORITY = 3;
 export const MAX_PRIORITY = 5;
@@ -92,18 +93,12 @@ export function abilitiesOf(state: GameState, personId: PersonId): StationId[] {
 }
 
 export function homeRoster(): Roster {
-  return Object.fromEntries(
-    CREW.map((person) => [person.id, WEEKDAYS.map(() => person.home)])
-  ) as Roster;
+  return Object.fromEntries(CREW.map((person) => [person.id, WEEKDAYS.map(() => person.home)])) as Roster;
 }
 
 /** True when the person is away on that day of this week (0 is Monday). */
 export function isAway(state: GameState, personId: PersonId, day: number): boolean {
-  return (
-    state.chaos?.type === "out-sick" &&
-    state.chaos.personId === personId &&
-    day < state.chaos.days
-  );
+  return state.chaos?.type === "out-sick" && state.chaos.personId === personId && day < state.chaos.days;
 }
 
 /**
@@ -115,10 +110,9 @@ export function crewAt(state: GameState, stationId: Place, day: number): PersonI
   if (day === 5 && state.overtime[baseOf(stationId)] !== "saturday") return [];
   if (day > 5) return [];
   const from = Math.min(day, 4);
-  return CREW.filter(
-    (person) =>
-      state.roster[person.id]?.[from] === stationId && !isAway(state, person.id, day)
-  ).map((person) => person.id);
+  return CREW.filter((person) => state.roster[person.id]?.[from] === stationId && !isAway(state, person.id, day)).map(
+    (person) => person.id
+  );
 }
 
 /** Adds the cards of a Monday's deal to the state and to the engine's sales orders. */
@@ -141,9 +135,7 @@ function deal(state: GameState): GameState {
     scenario = {
       ...scenario,
       purchaseOrders: scenario.purchaseOrders.map((po) =>
-        po.id === slip.poId
-          ? { ...po, dueDate: addDays(po.dueDate, slip.days) }
-          : po
+        po.id === slip.poId ? { ...po, dueDate: addDays(po.dueDate, slip.days) } : po
       )
     };
   }
@@ -238,12 +230,14 @@ export function currentPlan(state: GameState): PlanResult {
  * enough to carry them.
  */
 export function weekScenario(state: GameState): Scenario {
-  const down =
-    state.chaos?.type === "machine-down" ? state.chaos : null;
+  const down = state.chaos?.type === "machine-down" ? state.chaos : null;
   const second = state.secondMachine ?? null;
   // Carbon's way to add a machine: a second work center on the same process. Work goes to whichever finishes it first.
   const workCenters = second
-    ? [...state.scenario.workCenters, { id: secondOf(second), name: placeName(secondOf(second)), alwaysOn: false, shifts: [] }]
+    ? [
+        ...state.scenario.workCenters,
+        { id: secondOf(second), name: placeName(secondOf(second)), alwaysOn: false, shifts: [] }
+      ]
     : state.scenario.workCenters;
   return {
     ...state.scenario,
@@ -270,7 +264,10 @@ export function weekScenario(state: GameState): Scenario {
     }),
     // Carbon gives work only to a person who has the ability for the process, so a learned station goes on the person.
     people: state.skills
-      ? (state.scenario.people ?? []).map((person) => ({ ...person, abilities: abilitiesOf(state, person.id as PersonId) }))
+      ? (state.scenario.people ?? []).map((person) => ({
+          ...person,
+          abilities: abilitiesOf(state, person.id as PersonId)
+        }))
       : state.scenario.people,
     assignments: boardRows(state),
     absences:
@@ -298,8 +295,7 @@ function boardRows(state: GameState): ScenarioAssignment[] {
           personId,
           workCenterId: stationId,
           date: addDays(monday, day),
-          overtimeHours:
-            day < 5 && state.overtime[baseOf(stationId)] === "evening" ? EVENING_HOURS : 0
+          overtimeHours: day < 5 && state.overtime[baseOf(stationId)] === "evening" ? EVENING_HOURS : 0
         });
       }
     }
@@ -359,19 +355,34 @@ export function weekSchedule(state: GameState): ScheduleResult {
  * every other job that shares the target's priority. Then the fewest numbers that give the order asked for
  * are changed, and the moved job's own is the one changed whenever that alone does it.
  */
-export function placeJob(state: GameState, movingId: string, targetId: string): { moves: Extract<Move, { type: "priority" }>[] } | { refused: string } | null {
+export function placeJob(
+  state: GameState,
+  movingId: string,
+  targetId: string
+): { moves: Extract<Move, { type: "priority" }>[] } | { refused: string } | null {
   const jobs = state.scenario.jobs;
   const moving = jobs.find((job) => job.id === movingId);
   const target = jobs.find((job) => job.id === targetId);
   if (!moving || !target || moving.id === target.id) return null;
   if (moving.deadlineType !== target.deadlineType) {
-    return { refused: `${moving.id} stays where it is: its deadline type is not the same as that of ${target.id}, and the type decides first. Press Change to set it.` };
+    return {
+      refused: `${moving.id} stays where it is: its deadline type is not the same as that of ${target.id}, and the type decides first. Press Change to set it.`
+    };
   }
   if (moving.dueDate !== target.dueDate) {
-    return { refused: `${moving.id} stays where it is: it is not due the same day as ${target.id}, and the due date decides before priority does.` };
+    return {
+      refused: `${moving.id} stays where it is: it is not due the same day as ${target.id}, and the due date decides before priority does.`
+    };
   }
-  const level = new Set(jobs.filter((job) => job.deadlineType === target.deadlineType && job.dueDate === target.dueDate).map((job) => job.id));
-  const orderOf = (at: GameState) => weekSchedule(at).jobs.map((job) => job.jobId).filter((id) => level.has(id));
+  const level = new Set(
+    jobs
+      .filter((job) => job.deadlineType === target.deadlineType && job.dueDate === target.dueDate)
+      .map((job) => job.id)
+  );
+  const orderOf = (at: GameState) =>
+    weekSchedule(at)
+      .jobs.map((job) => job.jobId)
+      .filter((id) => level.has(id));
   const now = orderOf(state);
   const up = now.indexOf(movingId) > now.indexOf(targetId);
   const wanted = now.filter((id) => id !== movingId);
@@ -380,24 +391,52 @@ export function placeJob(state: GameState, movingId: string, targetId: string): 
 
   const priorityOf = (id: string) => jobs.find((job) => job.id === id)!.priority;
   /** True when Carbon already puts `first` before `second` at the same priority. */
-  const tied = (first: string, second: string) => priorityOf(first) === priorityOf(second) && now.indexOf(first) < now.indexOf(second);
+  const tied = (first: string, second: string) =>
+    priorityOf(first) === priorityOf(second) && now.indexOf(first) < now.indexOf(second);
   const single = new Map([[movingId, up ? target.priority - 1 : target.priority + 1]]);
   const later = new Map<string, number>();
-  wanted.forEach((id, i) => later.set(id, i === 0 ? priorityOf(id) : Math.max(priorityOf(id), later.get(wanted[i - 1]!)! + (tied(wanted[i - 1]!, id) ? 0 : 1))));
+  wanted.forEach((id, i) =>
+    later.set(
+      id,
+      i === 0
+        ? priorityOf(id)
+        : Math.max(priorityOf(id), later.get(wanted[i - 1]!)! + (tied(wanted[i - 1]!, id) ? 0 : 1))
+    )
+  );
   const sooner = new Map<string, number>();
   for (let i = wanted.length - 1; i >= 0; i--) {
     const id = wanted[i]!;
-    sooner.set(id, i === wanted.length - 1 ? priorityOf(id) : Math.min(priorityOf(id), sooner.get(wanted[i + 1]!)! - (tied(id, wanted[i + 1]!) ? 0 : 1)));
+    sooner.set(
+      id,
+      i === wanted.length - 1
+        ? priorityOf(id)
+        : Math.min(priorityOf(id), sooner.get(wanted[i + 1]!)! - (tied(id, wanted[i + 1]!) ? 0 : 1))
+    );
   }
   const tries = [single, later, sooner]
-    .map((numbers) => [...numbers].filter(([id, priority]) => priority !== priorityOf(id)).map(([jobId, priority]) => ({ type: "priority" as const, jobId, priority })))
+    .map((numbers) =>
+      [...numbers]
+        .filter(([id, priority]) => priority !== priorityOf(id))
+        .map(([jobId, priority]) => ({ type: "priority" as const, jobId, priority }))
+    )
     .filter((moves) => moves.length > 0 && moves.every((move) => move.priority >= 1 && move.priority <= MAX_PRIORITY))
     .sort((a, b) => a.length - b.length);
   for (const moves of tries) {
-    const after = { ...state, scenario: { ...state.scenario, jobs: jobs.map((job) => ({ ...job, priority: moves.find((move) => move.jobId === job.id)?.priority ?? job.priority })) } };
+    const after = {
+      ...state,
+      scenario: {
+        ...state.scenario,
+        jobs: jobs.map((job) => ({
+          ...job,
+          priority: moves.find((move) => move.jobId === job.id)?.priority ?? job.priority
+        }))
+      }
+    };
     if (orderOf(after).join() === wanted.join()) return { moves };
   }
-  return { refused: `There is no priority from 1 to ${MAX_PRIORITY} that puts ${moving.id} ${up ? "just before" : "just after"} ${target.id}. Change the priority of one of the jobs between them, then try again.` };
+  return {
+    refused: `There is no priority from 1 to ${MAX_PRIORITY} that puts ${moving.id} ${up ? "just before" : "just after"} ${target.id}. Change the priority of one of the jobs between them, then try again.`
+  };
 }
 
 /** Fees the player has committed to this week; charged when the week runs. */
@@ -416,7 +455,10 @@ export function plannedCharges(state: GameState): Charge[] {
     charges.push({ label: `Rent, second ${STATION_NAME[state.secondMachine]}`, amount: -MACHINE_RENT });
   }
   for (const lesson of state.learning ?? []) {
-    charges.push({ label: `Training, ${PERSON_NAME[lesson.personId]} on the ${STATION_NAME[lesson.stationId]}`, amount: -TRAINING_FEE });
+    charges.push({
+      label: `Training, ${PERSON_NAME[lesson.personId]} on the ${STATION_NAME[lesson.stationId]}`,
+      amount: -TRAINING_FEE
+    });
   }
   for (const jobId of state.rushedThisWeek) {
     charges.push({ label: `${jobId} made ASAP`, amount: -RUSH_FEE });
@@ -453,9 +495,7 @@ export function applyMove(state: GameState, move: Move): MoveResult {
           newOrderIds: state.newOrderIds.filter((id) => id !== move.orderId),
           scenario: {
             ...scenario,
-            salesOrders: scenario.salesOrders.filter(
-              (order) => order.id !== move.orderId
-            )
+            salesOrders: scenario.salesOrders.filter((order) => order.id !== move.orderId)
           }
         }
       };
@@ -518,9 +558,7 @@ export function applyMove(state: GameState, move: Move): MoveResult {
           scenario: {
             ...scenario,
             jobs: scenario.jobs.map((j) =>
-              j.id === job.id
-                ? { ...j, deadlineType: rushed ? "Hard Deadline" : "ASAP" }
-                : j
+              j.id === job.id ? { ...j, deadlineType: rushed ? "Hard Deadline" : "ASAP" } : j
             )
           }
         }
@@ -540,9 +578,7 @@ export function applyMove(state: GameState, move: Move): MoveResult {
             expeditedEver: state.expeditedEver.filter((id) => id !== po.id),
             scenario: {
               ...scenario,
-              purchaseOrders: scenario.purchaseOrders.map((p) =>
-                p.id === po.id ? { ...p, dueDate: before } : p
-              )
+              purchaseOrders: scenario.purchaseOrders.map((p) => (p.id === po.id ? { ...p, dueDate: before } : p))
             }
           }
         };
@@ -563,9 +599,7 @@ export function applyMove(state: GameState, move: Move): MoveResult {
           expeditedEver: [...state.expeditedEver, po.id],
           scenario: {
             ...scenario,
-            purchaseOrders: scenario.purchaseOrders.map((p) =>
-              p.id === po.id ? { ...p, dueDate } : p
-            )
+            purchaseOrders: scenario.purchaseOrders.map((p) => (p.id === po.id ? { ...p, dueDate } : p))
           }
         }
       };
@@ -586,9 +620,15 @@ export function applyMove(state: GameState, move: Move): MoveResult {
 
     case "machine": {
       const current = state.secondMachine ?? null;
-      if (move.stationId !== null && !STATIONS.includes(move.stationId)) return refuse(state, "There is no such station.");
+      if (move.stationId !== null && !STATIONS.includes(move.stationId))
+        return refuse(state, "There is no such station.");
       if (move.stationId === current) {
-        return refuse(state, current ? `The ${STATION_NAME[current]} already has a second machine.` : "There is no second machine to send back.");
+        return refuse(
+          state,
+          current
+            ? `The ${STATION_NAME[current]} already has a second machine.`
+            : "There is no second machine to send back."
+        );
       }
       // Anyone at the machine that leaves goes back to the first one.
       const roster = Object.fromEntries(
@@ -605,7 +645,12 @@ export function applyMove(state: GameState, move: Move): MoveResult {
       if (!item) return refuse(state, "There is no such item.");
       const policy = { ...item.policy, ...move.change };
       if (!REORDER_POLICIES.includes(policy.reorderingPolicy)) return refuse(state, "There is no such reorder rule.");
-      const numbers = [policy.reorderPoint, policy.reorderQuantity, policy.maximumInventoryQuantity, policy.demandAccumulationSafetyStock];
+      const numbers = [
+        policy.reorderPoint,
+        policy.reorderQuantity,
+        policy.maximumInventoryQuantity,
+        policy.demandAccumulationSafetyStock
+      ];
       if (numbers.some((n) => !Number.isInteger(n) || n < 0 || n > MAX_REORDER_NUMBER)) {
         return refuse(state, `A reorder number is a whole number from 0 to ${MAX_REORDER_NUMBER}.`);
       }
@@ -613,9 +658,16 @@ export function applyMove(state: GameState, move: Move): MoveResult {
       if (move.change.reorderingPolicy && move.change.reorderingPolicy !== item.policy.reorderingPolicy) {
         const pack = Math.max(1, item.policy.orderMultiple, item.policy.minimumOrderQuantity);
         const lot = Math.ceil(REORDER_START / pack) * pack;
-        if (policy.reorderingPolicy !== "Demand-Based Reorder" && policy.reorderingPolicy !== "Manual Reorder" && policy.reorderPoint === 0) policy.reorderPoint = lot;
-        if (policy.reorderingPolicy === "Fixed Reorder Quantity" && policy.reorderQuantity === 0) policy.reorderQuantity = lot;
-        if (policy.reorderingPolicy === "Maximum Quantity" && policy.maximumInventoryQuantity <= policy.reorderPoint) policy.maximumInventoryQuantity = policy.reorderPoint + lot;
+        if (
+          policy.reorderingPolicy !== "Demand-Based Reorder" &&
+          policy.reorderingPolicy !== "Manual Reorder" &&
+          policy.reorderPoint === 0
+        )
+          policy.reorderPoint = lot;
+        if (policy.reorderingPolicy === "Fixed Reorder Quantity" && policy.reorderQuantity === 0)
+          policy.reorderQuantity = lot;
+        if (policy.reorderingPolicy === "Maximum Quantity" && policy.maximumInventoryQuantity <= policy.reorderPoint)
+          policy.maximumInventoryQuantity = policy.reorderPoint + lot;
       }
       if (policy.reorderingPolicy === "Fixed Reorder Quantity" && policy.reorderQuantity < 1) {
         return refuse(state, "Each order must be for at least 1.");
@@ -629,7 +681,10 @@ export function applyMove(state: GameState, move: Move): MoveResult {
       return {
         state: {
           ...state,
-          scenario: { ...scenario, items: scenario.items.map((entry) => (entry.id === item.id ? { ...entry, policy } : entry)) }
+          scenario: {
+            ...scenario,
+            items: scenario.items.map((entry) => (entry.id === item.id ? { ...entry, policy } : entry))
+          }
         }
       };
     }
@@ -773,11 +828,8 @@ function runWeek(state: GameState): GameState {
   const nextMonday = addDays(today, 7);
 
   const charges: Charge[] = [...plannedCharges(state)];
-  const onHand = new Map(
-    state.scenario.items.map((item) => [item.id, item.onHand])
-  );
-  const itemName = (id: string) =>
-    state.scenario.items.find((item) => item.id === id)?.name ?? id;
+  const onHand = new Map(state.scenario.items.map((item) => [item.id, item.onHand]));
+  const itemName = (id: string) => state.scenario.items.find((item) => item.id === id)?.name ?? id;
   let goodwill = state.goodwill;
 
   const staffed = staffedHours(state, schedule);
@@ -796,20 +848,10 @@ function runWeek(state: GameState): GameState {
       const stepId = operation.id.slice(job.id.length + 1);
       const finished = operation.end <= end;
       const before = Math.max(0, Number(done[stepId]) || 0);
-      const worked = openHoursBetween(
-        staffed,
-        operation.workCenterId,
-        operation.start,
-        Math.min(operation.end, end)
-      );
+      const worked = openHoursBetween(staffed, operation.workCenterId, operation.start, Math.min(operation.end, end));
       // A team finishes sooner than the hours on the routing, so the share done
       // is the part of the step's own working time that fell in this week.
-      const whole = openHoursBetween(
-        staffed,
-        operation.workCenterId,
-        operation.start,
-        operation.end
-      );
+      const whole = openHoursBetween(staffed, operation.workCenterId, operation.start, operation.end);
       // Setup comes first and makes no pieces: the pieces done are the share of the hours after it.
       // Carbon counts setup as done once a step has pieces done, so the hours left next week come out
       // as the hours of this step that did not fit in this one. A step stopped during its setup has
@@ -830,15 +872,11 @@ function runWeek(state: GameState): GameState {
           start: operation.start,
           end: Math.min(operation.end, end),
           finished,
-          operators: operation.operators.map(
-            (id) => PERSON_NAME[id as PersonId] ?? id
-          )
+          operators: operation.operators.map((id) => PERSON_NAME[id as PersonId] ?? id)
         });
       }
     }
-    const complete = (item?.routing ?? []).every(
-      (step) => (Number(done[step.id]) || 0) >= total
-    );
+    const complete = (item?.routing ?? []).every((step) => (Number(done[step.id]) || 0) >= total);
     if (complete) {
       completedJobs.push({
         jobId: job.id,
@@ -856,15 +894,10 @@ function runWeek(state: GameState): GameState {
   const shipped: WeekReport["shipped"] = [];
   let purchaseOrders = state.scenario.purchaseOrders;
   let openOrders = [...state.orders].sort(
-    (a, b) =>
-      a.promisedDate.localeCompare(b.promisedDate) || a.id.localeCompare(b.id)
+    (a, b) => a.promisedDate.localeCompare(b.promisedDate) || a.id.localeCompare(b.id)
   );
   const lastDay = addDays(today, 6);
-  const makes = new Set(
-    state.scenario.items
-      .filter((item) => item.replenishment === "Make")
-      .map((item) => item.id)
-  );
+  const makes = new Set(state.scenario.items.filter((item) => item.replenishment === "Make").map((item) => item.id));
   const booked = new Set<string>();
   /** Jobs with their work done, and the made part each still waits for. */
   const waiting = new Map<string, string>();
@@ -892,9 +925,7 @@ function runWeek(state: GameState): GameState {
       const item = state.scenario.items.find((i) => i.id === finished.itemId);
       const started = finished.quantity + (Number(made?.scrapQuantity) || 0);
       const short = (item?.bom ?? []).find(
-        (line) =>
-          makes.has(line.itemId) &&
-          (onHand.get(line.itemId) ?? 0) < line.quantity * started
+        (line) => makes.has(line.itemId) && (onHand.get(line.itemId) ?? 0) < line.quantity * started
       );
       if (short) {
         waiting.set(finished.jobId, short.itemId);
@@ -911,16 +942,11 @@ function runWeek(state: GameState): GameState {
         if (missing > 0) {
           charges.push({
             label: `Flown in: ${money(missing)} ${itemName(line.itemId)} missing for ${finished.jobId}`,
-            amount: -money(
-              missing * (UNIT_VALUE[line.itemId] ?? 0) * AIR_FREIGHT_MULTIPLE
-            )
+            amount: -money(missing * (UNIT_VALUE[line.itemId] ?? 0) * AIR_FREIGHT_MULTIPLE)
           });
         }
       }
-      onHand.set(
-        finished.itemId,
-        (onHand.get(finished.itemId) ?? 0) + finished.quantity
-      );
+      onHand.set(finished.itemId, (onHand.get(finished.itemId) ?? 0) + finished.quantity);
     }
 
     // An order ships in the week it is due, or later; the oldest promise first.
@@ -932,9 +958,7 @@ function runWeek(state: GameState): GameState {
         continue;
       }
       const lateDays = Math.max(0, daysBetween(card.promisedDate, day));
-      const paid = money(
-        card.payout * Math.max(0, 1 - LATE_FEE_RATE * lateDays)
-      );
+      const paid = money(card.payout * Math.max(0, 1 - LATE_FEE_RATE * lateDays));
       onHand.set(card.itemId, have - card.quantity);
       shipped.push({
         orderId: card.id,
@@ -952,10 +976,7 @@ function runWeek(state: GameState): GameState {
             : `${card.customer} paid for ${card.id}, ${lateDays} ${lateDays === 1 ? "day" : "days"} late`,
         amount: paid
       });
-      goodwill +=
-        lateDays === 0
-          ? GOODWILL.onTime
-          : Math.max(GOODWILL.worstLate, GOODWILL.perLateDay * lateDays);
+      goodwill += lateDays === 0 ? GOODWILL.onTime : Math.max(GOODWILL.worstLate, GOODWILL.perLateDay * lateDays);
     }
     openOrders = stillOpen;
   }
@@ -991,25 +1012,20 @@ function runWeek(state: GameState): GameState {
     });
   }
 
-  const calls: WeekReport["calls"] = Object.entries(state.calls).map(
-    ([jobId, called]) => {
-      const actual =
-        schedule.jobs.find((j) => j.jobId === jobId)?.projectedFinishDay ?? null;
-      const off = actual === null ? null : Math.abs(daysBetween(called, actual));
-      const bonus = off === 0 ? CALL_BONUS : off === 1 ? CALL_BONUS / 2 : 0;
-      if (bonus > 0) {
-        charges.push({
-          label: `Guessed ${jobId} ${off === 0 ? "to the day" : "one day off"}`,
-          amount: bonus
-        });
-      }
-      return { jobId, called, actual, bonus };
+  const calls: WeekReport["calls"] = Object.entries(state.calls).map(([jobId, called]) => {
+    const actual = schedule.jobs.find((j) => j.jobId === jobId)?.projectedFinishDay ?? null;
+    const off = actual === null ? null : Math.abs(daysBetween(called, actual));
+    const bonus = off === 0 ? CALL_BONUS : off === 1 ? CALL_BONUS / 2 : 0;
+    if (bonus > 0) {
+      charges.push({
+        label: `Guessed ${jobId} ${off === 0 ? "to the day" : "one day off"}`,
+        amount: bonus
+      });
     }
-  );
+    return { jobId, called, actual, bonus };
+  });
 
-  const cashAfter = money(
-    state.cash + charges.reduce((sum, charge) => sum + charge.amount, 0)
-  );
+  const cashAfter = money(state.cash + charges.reduce((sum, charge) => sum + charge.amount, 0));
   goodwill = clampGoodwill(goodwill);
 
   const report: WeekReport = {
@@ -1032,9 +1048,7 @@ function runWeek(state: GameState): GameState {
     crew: Object.fromEntries(
       places(state).map((id) => [
         id,
-        [0, 1, 2, 3, 4, 5, 6].map((day) =>
-          crewAt(state, id, day).map((personId) => PERSON_NAME[personId])
-        )
+        [0, 1, 2, 3, 4, 5, 6].map((day) => crewAt(state, id, day).map((personId) => PERSON_NAME[personId]))
       ])
     ),
     down:
@@ -1087,9 +1101,7 @@ function runWeek(state: GameState): GameState {
         (order) => !shippedIds.has(order.id) && !cancelledIds.has(order.id)
       ),
       // Week 0 of the forecast is always the week that holds today.
-      forecasts: state.scenario.forecasts
-        .map((row) => ({ ...row, week: row.week - 1 }))
-        .filter((row) => row.week >= 0)
+      forecasts: state.scenario.forecasts.map((row) => ({ ...row, week: row.week - 1 })).filter((row) => row.week >= 0)
     },
     orders: openOrders,
     newOrderIds: [],

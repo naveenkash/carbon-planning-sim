@@ -109,7 +109,8 @@ const groupOf = (item: ScenarioItem): StockGroup =>
 const GROUP_ORDER: Record<StockGroup, number> = { sell: 0, make: 1, buy: 2 };
 
 /** Units a job takes off the shelf: scrap is made from parts too. */
-const startedUnits = (job: { quantity: number; scrapQuantity?: number }) => job.quantity + (Number(job.scrapQuantity) || 0);
+const startedUnits = (job: { quantity: number; scrapQuantity?: number }) =>
+  job.quantity + (Number(job.scrapQuantity) || 0);
 
 /**
  * One line for each item: on the shelf, on the way, already promised, and what
@@ -124,7 +125,8 @@ export function stockLines(state: GameState, plan: PlanResult): StockLine[] {
   const needed = new Map<string, number>();
   const add = (itemId: string, quantity: number) => needed.set(itemId, (needed.get(itemId) ?? 0) + quantity);
   for (const order of state.orders) add(order.itemId, order.quantity);
-  for (const job of jobs) for (const line of byId.get(job.itemId)?.bom ?? []) add(line.itemId, line.quantity * startedUnits(job));
+  for (const job of jobs)
+    for (const line of byId.get(job.itemId)?.bom ?? []) add(line.itemId, line.quantity * startedUnits(job));
 
   return items
     .map((item): StockLine => {
@@ -160,7 +162,8 @@ export function stockLines(state: GameState, plan: PlanResult): StockLine[] {
 /** Hours for one unit; the workshop's routings are all written per piece. */
 const hoursEach = (time: number, unit: string) =>
   unit === "Hours/Piece" ? time : unit === "Minutes/Piece" ? time / 60 : 0;
-const hoursOnce = (time: number, unit: string) => (unit === "Total Hours" ? time : unit === "Total Minutes" ? time / 60 : 0);
+const hoursOnce = (time: number, unit: string) =>
+  unit === "Total Hours" ? time : unit === "Total Minutes" ? time / 60 : 0;
 
 const stepsOf = (item: ScenarioItem): RecipeStep[] =>
   item.routing.map((step) => ({
@@ -253,12 +256,20 @@ export function product(state: GameState, itemId: string): Product | null {
 }
 
 /** The parts the job on a MAKE ticket would use, with what the shelf holds today. */
-export function ticketParts(state: GameState, order: Pick<PlannedOrderView, "itemId" | "quantity" | "scrapQuantity">): TicketPart[] {
+export function ticketParts(
+  state: GameState,
+  order: Pick<PlannedOrderView, "itemId" | "quantity" | "scrapQuantity">
+): TicketPart[] {
   const { items } = state.scenario;
   const made = items.find((item) => item.id === order.itemId);
   const units = order.quantity + (Number(order.scrapQuantity) || 0);
   return (made?.bom ?? []).map((line) => {
     const part = items.find((item) => item.id === line.itemId);
-    return { itemId: line.itemId, name: part?.name ?? line.itemId, needed: line.quantity * units, onHand: part?.onHand ?? 0 };
+    return {
+      itemId: line.itemId,
+      name: part?.name ?? line.itemId,
+      needed: line.quantity * units,
+      onHand: part?.onHand ?? 0
+    };
   });
 }

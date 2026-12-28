@@ -7,12 +7,7 @@
 
 import { describe, expect, it } from "vitest";
 import { type ItemPlan, planScenario } from "./plan.ts";
-import {
-  emptyScenario,
-  type Scenario,
-  type ScenarioItem,
-  scenarioItem
-} from "./scenario.ts";
+import { emptyScenario, type Scenario, type ScenarioItem, scenarioItem } from "./scenario.ts";
 
 const TODAY = "2027-01-06";
 
@@ -24,8 +19,7 @@ function planOf(scenario: Scenario, itemId: string): ItemPlan {
   return plan;
 }
 
-const orders = (plan: ItemPlan) =>
-  plan.plannedOrders.map((o) => [o.week, o.quantity]);
+const orders = (plan: ItemPlan) => plan.plannedOrders.map((o) => [o.week, o.quantity]);
 
 const demandBased = (item: Partial<ScenarioItem> = {}) =>
   scenarioItem({
@@ -79,17 +73,9 @@ describe("planScenario", () => {
         salesOrders: [sale(7, "2027-02-10")]
       });
     expect(orders(planOf(item({}), "part"))).toEqual([[5, 7]]);
-    expect(orders(planOf(item({ minimumOrderQuantity: 20 }), "part"))).toEqual([
-      [5, 20]
-    ]);
-    expect(orders(planOf(item({ orderMultiple: 5 }), "part"))).toEqual([
-      [5, 10]
-    ]);
-    expect(
-      orders(
-        planOf(item({ minimumOrderQuantity: 12, orderMultiple: 5 }), "part")
-      )
-    ).toEqual([[5, 15]]);
+    expect(orders(planOf(item({ minimumOrderQuantity: 20 }), "part"))).toEqual([[5, 20]]);
+    expect(orders(planOf(item({ orderMultiple: 5 }), "part"))).toEqual([[5, 10]]);
+    expect(orders(planOf(item({ minimumOrderQuantity: 12, orderMultiple: 5 }), "part"))).toEqual([[5, 15]]);
   });
 
   it("splits a Demand-Based order into lots", () => {
@@ -112,11 +98,7 @@ describe("planScenario", () => {
     const scenario = (demandAccumulationPeriod: number) =>
       plant({
         items: [demandBased({ policy: { demandAccumulationPeriod } as never })],
-        salesOrders: [
-          sale(2, "2027-01-20"),
-          sale(3, "2027-01-27"),
-          sale(4, "2027-02-03")
-        ]
+        salesOrders: [sale(2, "2027-01-20"), sale(3, "2027-01-27"), sale(4, "2027-02-03")]
       });
     expect(orders(planOf(scenario(1), "part"))).toEqual([
       [2, 2],
@@ -194,9 +176,7 @@ describe("planScenario", () => {
   });
 
   it("does not plan the forecast of a Fixed Reorder Quantity item", () => {
-    const scenario = (
-      reorderingPolicy: ScenarioItem["policy"]["reorderingPolicy"]
-    ) =>
+    const scenario = (reorderingPolicy: ScenarioItem["policy"]["reorderingPolicy"]) =>
       plant({
         items: [
           scenarioItem({
@@ -206,9 +186,7 @@ describe("planScenario", () => {
         ],
         forecasts: [{ itemId: "part", week: 4, quantity: 9 }]
       });
-    expect(
-      planOf(scenario("Demand-Based Reorder"), "part").rows[4]!.forecastDemand
-    ).toBe(9);
+    expect(planOf(scenario("Demand-Based Reorder"), "part").rows[4]!.forecastDemand).toBe(9);
     const fixed = planOf(scenario("Fixed Reorder Quantity"), "part");
     expect(fixed.rows[4]!.forecastDemand).toBe(0);
     expect(fixed.plannedOrders).toEqual([]);
@@ -223,11 +201,7 @@ describe("planScenario", () => {
       });
     const demand = (week: number) => {
       const plan = planOf(scenario(week), "part");
-      return plan.rows.reduce(
-        (sum, row) =>
-          sum + row.orderDemand + row.forecastDemand + row.dependentDemand,
-        0
-      );
+      return plan.rows.reduce((sum, row) => sum + row.orderDemand + row.forecastDemand + row.dependentDemand, 0);
     };
     expect(demand(5)).toBe(6); // its own week
     expect(demand(6)).toBe(6); // one week forward
@@ -301,9 +275,7 @@ describe("planScenario", () => {
       plant({
         items: [demandBased()],
         salesOrders: [sale(4, "2027-01-27")],
-        purchaseOrders: [
-          { id: "po1", itemId: "part", quantity: 4, dueDate: "2027-02-24" }
-        ]
+        purchaseOrders: [{ id: "po1", itemId: "part", quantity: 4, dueDate: "2027-02-24" }]
       }),
       "part"
     );
@@ -325,9 +297,7 @@ describe("planScenario", () => {
           rescheduleToleranceDays,
           items: [demandBased()],
           salesOrders: [sale(4, "2027-02-10")],
-          purchaseOrders: [
-            { id: "po1", itemId: "part", quantity: 4, dueDate: "2027-01-25" }
-          ]
+          purchaseOrders: [{ id: "po1", itemId: "part", quantity: 4, dueDate: "2027-01-25" }]
         }),
         "part"
       ).messages.map((m) => m.type);
@@ -421,12 +391,7 @@ describe("planScenario", () => {
     }
   );
 
-  it.each([0, Number.NaN, -2, 2.7])(
-    "plans at least one week when the scenario asks for %s",
-    (weeks) => {
-      expect(
-        planScenario(plant({ weeks })).weeks.length
-      ).toBeGreaterThanOrEqual(1);
-    }
-  );
+  it.each([0, Number.NaN, -2, 2.7])("plans at least one week when the scenario asks for %s", (weeks) => {
+    expect(planScenario(plant({ weeks })).weeks.length).toBeGreaterThanOrEqual(1);
+  });
 });

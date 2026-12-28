@@ -40,7 +40,9 @@ const sumOf = (report: WeekReport, match: (label: string) => boolean) =>
  */
 /** What gets more out of a full station besides longer hours: hands where the work is hand work, a machine where the machine sets the pace. */
 const moreHands = (stationId: string) =>
-  (MACHINE_PACED as readonly string[]).includes(baseOf(stationId)) ? "rent a second machine for it" : "put a second person on it";
+  (MACHINE_PACED as readonly string[]).includes(baseOf(stationId))
+    ? "rent a second machine for it"
+    : "put a second person on it";
 
 export function weekVerdict(
   report: WeekReport,

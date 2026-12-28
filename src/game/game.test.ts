@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import * as fc from "fast-check";
-import { busyShop } from "./busy-shop.ts";
-import { describe, expect, it } from "vitest";
 import { scheduleScenario } from "@engine";
+import * as fc from "fast-check";
+import { describe, expect, it } from "vitest";
+import { busyShop } from "./busy-shop.ts";
 import { addDays, DAY_MS, HOUR_MS } from "./dates.ts";
 import { EXPEDITE_FEE, GOODWILL, OVERTIME_FEE, RUSH_FEE, TRAINING_FEE } from "./economy.ts";
 import {
@@ -46,10 +46,7 @@ const runToEnd = (seed: number, step = releaseAllAndRun) => {
 };
 
 const stockValue = (state: GameState) =>
-  state.scenario.items.reduce(
-    (sum, item) => sum + item.onHand * (UNIT_VALUE[item.id] ?? 0),
-    0
-  );
+  state.scenario.items.reduce((sum, item) => sum + item.onHand * (UNIT_VALUE[item.id] ?? 0), 0);
 
 describe("a new run", () => {
   it("deals the same orders and luck for the same seed", () => {
@@ -79,9 +76,7 @@ describe("a new run", () => {
     expect(state.scenario.today).toBe(START_DAY);
     expect(state.orders.length).toBe(1);
     expect(state.chaos).toBeNull();
-    expect(state.scenario.salesOrders.map((o) => o.id)).toEqual(
-      state.orders.map((o) => o.id)
-    );
+    expect(state.scenario.salesOrders.map((o) => o.id)).toEqual(state.orders.map((o) => o.id));
   });
 
   it.each([Number.NaN, -1, 1e20, 0.5])("accepts %s as a seed", (seed) => {
@@ -95,23 +90,17 @@ describe("advanceWeek", () => {
     expect(over.phase).toBe("over");
     expect(over.week).toBeLessThanOrEqual(RUN_WEEKS);
     expect(advanceWeek(over)).toBe(over);
-    expect(applyMove(over, { type: "rush", jobId: "J-1" }).refused).toBe(
-      "The run is over."
-    );
+    expect(applyMove(over, { type: "rush", jobId: "J-1" }).refused).toBe("The run is over.");
   });
 
   it("moves today on by seven days and the forecast down by one week", () => {
     const before = newGame(1);
     const after = advanceWeek(before);
     expect(after.scenario.today).toBe(addDays(START_DAY, 7));
-    const weekOne = before.scenario.forecasts.find(
-      (f) => f.itemId === "city-bike" && f.week === 1
+    const weekOne = before.scenario.forecasts.find((f) => f.itemId === "city-bike" && f.week === 1);
+    expect(after.scenario.forecasts.find((f) => f.itemId === "city-bike" && f.week === 0)?.quantity).toBe(
+      weekOne?.quantity
     );
-    expect(
-      after.scenario.forecasts.find(
-        (f) => f.itemId === "city-bike" && f.week === 0
-      )?.quantity
-    ).toBe(weekOne?.quantity);
     expect(after.scenario.forecasts.every((f) => f.week >= 0)).toBe(true);
   });
 
@@ -120,9 +109,7 @@ describe("advanceWeek", () => {
     const after = advanceWeek(before);
     const known = new Set(before.scenario.jobs.map((job) => job.id));
     expect(after.scenario.jobs.filter((job) => !known.has(job.id))).toEqual([]);
-    expect(after.scenario.purchaseOrders.length).toBeLessThanOrEqual(
-      before.scenario.purchaseOrders.length
-    );
+    expect(after.scenario.purchaseOrders.length).toBeLessThanOrEqual(before.scenario.purchaseOrders.length);
   });
 
   it("changes cash by exactly the charges it lists, every week", () => {
@@ -161,9 +148,7 @@ describe("advanceWeek", () => {
       fc.property(fc.integer({ min: 0, max: 5000 }), (seed) => {
         let state = newGame(seed);
         while (state.phase === "planning") {
-          expect(state.scenario.salesOrders.map((o) => o.id).sort()).toEqual(
-            state.orders.map((o) => o.id).sort()
-          );
+          expect(state.scenario.salesOrders.map((o) => o.id).sort()).toEqual(state.orders.map((o) => o.id).sort());
           state = releaseAllAndRun(state);
         }
       }),
@@ -184,9 +169,7 @@ describe("advanceWeek", () => {
       amount: -8 * UNIT_VALUE.wheel!
     });
     expect(after.scenario.purchaseOrders.map((po) => po.id)).not.toContain("PO-1");
-    expect(
-      after.scenario.items.find((i) => i.id === "wheel")!.onHand
-    ).toBe(wheels + 8);
+    expect(after.scenario.items.find((i) => i.id === "wheel")!.onHand).toBe(wheels + 8);
   });
 
   it("carries a job's progress into the next week and finishes it once", () => {
@@ -210,9 +193,7 @@ describe("advanceWeek", () => {
 
   it("charges holding cost on what is left on the shelf", () => {
     const after = advanceWeek(newGame(1));
-    const holding = after.history[0]!.charges.find(
-      (c) => c.label === "Cost of keeping stock"
-    );
+    const holding = after.history[0]!.charges.find((c) => c.label === "Cost of keeping stock");
     expect(holding?.amount).toBeCloseTo(-stockValue(after) * 0.04, 2);
   });
 });
@@ -236,18 +217,14 @@ describe("shipping", () => {
       newOrderIds: [],
       scenario: {
         ...state.scenario,
-        salesOrders: [
-          { id: card.id, itemId: card.itemId, quantity, promisedDate }
-        ]
+        salesOrders: [{ id: card.id, itemId: card.itemId, quantity, promisedDate }]
       }
     };
   };
 
   it("ships an order due this week from stock, in full, on time", () => {
     const after = advanceWeek(withOrder(addDays(START_DAY, 4)));
-    expect(after.history[0]!.shipped).toMatchObject([
-      { orderId: "SO-T", lateDays: 0, paid: 1000 }
-    ]);
+    expect(after.history[0]!.shipped).toMatchObject([{ orderId: "SO-T", lateDays: 0, paid: 1000 }]);
     expect(after.orders.map((o) => o.id)).not.toContain("SO-T");
     expect(after.goodwill).toBe(50 + GOODWILL.onTime);
   });
@@ -280,9 +257,7 @@ describe("shipping", () => {
     before.orders[0]!.quantity = have + 1;
     const after = advanceWeek(before);
     expect(after.history[0]!.shipped).toEqual([]);
-    expect(
-      after.scenario.items.find((i) => i.id === "city-bike")!.onHand
-    ).toBe(have);
+    expect(after.scenario.items.find((i) => i.id === "city-bike")!.onHand).toBe(have);
     // one fewer and it goes
     before.orders[0]!.quantity = have;
     expect(advanceWeek(before).history[0]!.shipped).toHaveLength(1);
@@ -293,9 +268,7 @@ describe("shipping", () => {
     const kept = advanceWeek(withOrder(addDays(START_DAY, -7), 99));
     expect(kept.history[0]!.cancelled).toEqual([]);
     const lost = advanceWeek(withOrder(addDays(START_DAY, -8), 99));
-    expect(lost.history[0]!.cancelled).toEqual([
-      { orderId: "SO-T", customer: "Test Customer" }
-    ]);
+    expect(lost.history[0]!.cancelled).toEqual([{ orderId: "SO-T", customer: "Test Customer" }]);
     expect(lost.orders.map((o) => o.id)).not.toContain("SO-T");
     expect(lost.scenario.salesOrders.map((o) => o.id)).not.toContain("SO-T");
     expect(lost.goodwill).toBe(50 + GOODWILL.cancelled);
@@ -374,8 +347,7 @@ describe("a job whose hours are done", () => {
       }
     };
   };
-  const bikes = (state: GameState) =>
-    state.scenario.items.find((i) => i.id === "city-bike")!.onHand;
+  const bikes = (state: GameState) => state.scenario.items.find((i) => i.id === "city-bike")!.onHand;
 
   it("goes to stock and uses its parts when they are there", () => {
     const after = advanceWeek(assembled(2, 4));
@@ -407,16 +379,18 @@ describe("a job whose hours are done", () => {
       scenario: {
         ...held.scenario,
         salesOrders: [],
-        items: held.scenario.items.map((item) =>
-          item.id === "frame" ? { ...item, onHand: 2 } : item
-        )
+        items: held.scenario.items.map((item) => (item.id === "frame" ? { ...item, onHand: 2 } : item))
       }
     };
     const after = advanceWeek(stocked);
     expect(after.history[1]!.completed.map((c) => c.jobId)).toEqual(["J-T"]);
     expect(after.history[1]!.waiting).toEqual([]);
     expect(bikes(after)).toBe(2);
-    expect(advanceWeek({ ...after, orders: [], scenario: { ...after.scenario, salesOrders: [] } }).history[2]!.completed.map((c) => c.jobId)).not.toContain("J-T");
+    expect(
+      advanceWeek({ ...after, orders: [], scenario: { ...after.scenario, salesOrders: [] } }).history[2]!.completed.map(
+        (c) => c.jobId
+      )
+    ).not.toContain("J-T");
   });
 
   it("flies in a bought part that is missing, at three times its value", () => {
@@ -486,9 +460,7 @@ describe("the last week", () => {
   it("counts a promise broken by one day when the run closes", () => {
     const after = advanceWeek(lastWeek(addDays(START_DAY, 6)));
     expect(after.phase).toBe("over");
-    expect(after.history[0]!.cancelled).toEqual([
-      { orderId: "SO-T", customer: "Test Customer" }
-    ]);
+    expect(after.history[0]!.cancelled).toEqual([{ orderId: "SO-T", customer: "Test Customer" }]);
     // very late, not lost: the smaller goodwill hit, and the penalty
     expect(after.goodwill).toBe(50 + GOODWILL.worstLate);
     expect(after.history[0]!.charges).toContainEqual({
@@ -517,13 +489,11 @@ describe("moves", () => {
       "Only an order that arrived this week can be declined."
     );
     const nextWeek = advanceWeek(state);
-    const old = state.orders.find((o) =>
-      nextWeek.orders.some((n) => n.id === o.id)
-    );
+    const old = state.orders.find((o) => nextWeek.orders.some((n) => n.id === o.id));
     if (old) {
-      expect(
-        applyMove(nextWeek, { type: "decline", orderId: old.id }).refused
-      ).toBe("Only an order that arrived this week can be declined.");
+      expect(applyMove(nextWeek, { type: "decline", orderId: old.id }).refused).toBe(
+        "Only an order that arrived this week can be declined."
+      );
     }
   });
 
@@ -543,8 +513,7 @@ describe("moves", () => {
       state = play(state, { type: "release", plannedOrderId: order.id });
       const po = state.scenario.purchaseOrders[before];
       if (!po) continue;
-      const lead = state.scenario.items.find((i) => i.id === po.itemId)!
-        .leadTimeDays;
+      const lead = state.scenario.items.find((i) => i.id === po.itemId)!.leadTimeDays;
       expect(po.dueDate >= addDays(START_DAY, lead)).toBe(true);
     }
     expect(state.scenario.purchaseOrders.length).toBeGreaterThan(1);
@@ -555,8 +524,8 @@ describe("moves", () => {
     const order = currentPlan(state).items.flatMap((i) => i.plannedOrders)[0]!;
     const released = play(state, { type: "release", plannedOrderId: order.id });
     expect(
-      applyMove(released, { type: "release", plannedOrderId: order.id })
-        .refused === "That ticket is no longer there." ||
+      applyMove(released, { type: "release", plannedOrderId: order.id }).refused ===
+        "That ticket is no longer there." ||
         currentPlan(released)
           .items.flatMap((i) => i.plannedOrders)
           .reduce((sum, o) => sum + (o.itemId === order.itemId ? o.quantity : 0), 0) <
@@ -577,9 +546,7 @@ describe("moves", () => {
       }
     };
     const pulled = play(state, { type: "expedite", poId: "PO-L" });
-    expect(
-      pulled.scenario.purchaseOrders.find((p) => p.id === "PO-L")?.dueDate
-    ).toBe(addDays(START_DAY, 13));
+    expect(pulled.scenario.purchaseOrders.find((p) => p.id === "PO-L")?.dueDate).toBe(addDays(START_DAY, 13));
     expect(plannedCharges(pulled)).toContainEqual({
       label: "Sooner delivery of PO-L",
       amount: -EXPEDITE_FEE
@@ -611,9 +578,7 @@ describe("moves", () => {
         "That order already arrives as soon as it can."
       );
     }
-    expect(applyMove(state, { type: "expedite", poId: "PO-X" }).refused).toBe(
-      "That purchase order is not open."
-    );
+    expect(applyMove(state, { type: "expedite", poId: "PO-X" }).refused).toBe("That purchase order is not open.");
   });
 
   it("puts a rushed job first and takes the rush back", () => {
@@ -627,22 +592,16 @@ describe("moves", () => {
     const last = weekSchedule(state).jobs.at(-1)!.jobId;
     const rushed = play(state, { type: "rush", jobId: last });
     expect(weekSchedule(rushed).jobs[0]!.jobId).toBe(last);
-    expect(plannedCharges(rushed)).toEqual([
-      { label: `${last} made ASAP`, amount: -RUSH_FEE }
-    ]);
+    expect(plannedCharges(rushed)).toEqual([{ label: `${last} made ASAP`, amount: -RUSH_FEE }]);
     const undone = play(rushed, { type: "rush", jobId: last });
     expect(undone.scenario.jobs).toEqual(state.scenario.jobs);
     expect(plannedCharges(undone)).toEqual([]);
     // A rush paid for last week cannot be paid for again.
     const nextWeek = advanceWeek(rushed);
     if (nextWeek.scenario.jobs.some((j) => j.id === last)) {
-      expect(applyMove(nextWeek, { type: "rush", jobId: last }).refused).toBe(
-        "That job is already ASAP."
-      );
+      expect(applyMove(nextWeek, { type: "rush", jobId: last }).refused).toBe("That job is already ASAP.");
     }
-    expect(applyMove(state, { type: "rush", jobId: "J-none" }).refused).toBe(
-      "That job is not on the floor."
-    );
+    expect(applyMove(state, { type: "rush", jobId: "J-none" }).refused).toBe("That job is not on the floor.");
   });
 
   it("opens a station longer for one week only", () => {
@@ -660,9 +619,7 @@ describe("moves", () => {
     expect(hours(saturday, "saw")).toBe(40);
     const evening = play(saturday, { type: "overtime", stationId: "welder", shift: "evening" });
     expect(hours(evening, "welder")).toBe(70);
-    expect(plannedCharges(evening)).toEqual([
-      { label: "Evening shift, Welder", amount: -OVERTIME_FEE.evening }
-    ]);
+    expect(plannedCharges(evening)).toEqual([{ label: "Evening shift, Welder", amount: -OVERTIME_FEE.evening }]);
     expect(hours(play(evening, { type: "overtime", stationId: "welder", shift: null }), "welder")).toBe(40);
     expect(hours(advanceWeek(evening), "welder")).toBe(40);
   });
@@ -672,8 +629,7 @@ describe("moves", () => {
       ...newGame(1),
       chaos: { type: "machine-down", stationId: "paint", days: 3 }
     };
-    const open = (s: GameState) =>
-      weekScenario(s).workCenters.find((w) => w.id === "paint")!.shifts;
+    const open = (s: GameState) => weekScenario(s).workCenters.find((w) => w.id === "paint")!.shifts;
     expect(open(state).map((s) => s.dayOfWeek)).toEqual([4, 5]);
     const withSaturday = play(state, { type: "overtime", stationId: "paint", shift: "saturday" });
     expect(open(withSaturday).map((s) => s.dayOfWeek)).toEqual([4, 5, 6]);
@@ -691,11 +647,8 @@ describe("moves", () => {
     const jobId = state.scenario.jobs[0]!.id;
     const actual = weekSchedule(state).jobs[0]!.projectedFinishDay!;
     const bonus = (offset: number) =>
-      advanceWeek(play(state, { type: "call", jobId, day: addDays(actual, offset) }))
-        .history[0]!.calls[0]!.bonus;
-    expect([bonus(0), bonus(1), bonus(-1), bonus(2), bonus(-2)]).toEqual([
-      40, 20, 20, 0, 0
-    ]);
+      advanceWeek(play(state, { type: "call", jobId, day: addDays(actual, offset) })).history[0]!.calls[0]!.bonus;
+    expect([bonus(0), bonus(1), bonus(-1), bonus(2), bonus(-2)]).toEqual([40, 20, 20, 0, 0]);
     expect(applyMove(state, { type: "call", jobId: "J-none", day: actual }).refused).toBe(
       "That job is not on the floor."
     );
@@ -709,7 +662,11 @@ describe("the crew", () => {
       // Frames and boxes first: they are the jobs that reach the welder.
       const order = currentPlan(state)
         .items.flatMap((item) => item.plannedOrders)
-        .sort((a, b) => Number(b.itemId === "frame" || b.itemId === "cargo-box") - Number(a.itemId === "frame" || a.itemId === "cargo-box"))[0];
+        .sort(
+          (a, b) =>
+            Number(b.itemId === "frame" || b.itemId === "cargo-box") -
+            Number(a.itemId === "frame" || a.itemId === "cargo-box")
+        )[0];
       if (!order) break;
       state = applyMove(state, { type: "release", plannedOrderId: order.id }).state;
     }
@@ -763,13 +720,9 @@ describe("the crew", () => {
     expect(applyMove(state, { type: "assign", personId: "zed" as "asha", day: 0, stationId: "saw" }).refused).toBe(
       "There is no such person."
     );
-    expect(applyMove(state, { type: "assign", personId: "asha", day: 2, stationId: "bench" }).state.roster.asha).toEqual([
-      "saw",
-      "saw",
-      "bench",
-      "saw",
-      "saw"
-    ]);
+    expect(
+      applyMove(state, { type: "assign", personId: "asha", day: 2, stationId: "bench" }).state.roster.asha
+    ).toEqual(["saw", "saw", "bench", "saw", "saw"]);
   });
 
   it("a station with nobody at it has no hours that day and runs nothing", () => {
@@ -824,7 +777,9 @@ describe("the crew", () => {
     expect(hoursOf(covered, "paint")).toBe(32);
     const report = advanceWeek(sick).history[0]!;
     expect(report.crew.welder!.slice(0, 3)).toEqual([[], [], ["Bruno"]]);
-    expect(report.slots.every((slot) => slot.stationId !== "welder" || slot.start >= report.start + 2 * DAY_MS)).toBe(true);
+    expect(report.slots.every((slot) => slot.stationId !== "welder" || slot.start >= report.start + 2 * DAY_MS)).toBe(
+      true
+    );
   });
 
   it("names who worked each step, and keeps the crew plan for the next week", () => {
@@ -872,13 +827,17 @@ describe("deadline type and priority", () => {
   // Two jobs on the floor; the first in line is `front`, the second `back`.
   const two = () => {
     let state = newGame(7);
-    for (let week = 0; week < 3 && state.scenario.jobs.length < 2; week++) state = releaseAllDue(week === 0 ? state : advanceWeek(state));
+    for (let week = 0; week < 3 && state.scenario.jobs.length < 2; week++)
+      state = releaseAllDue(week === 0 ? state : advanceWeek(state));
     const [front, back] = weekSchedule(state).jobs.map((job) => job.jobId);
     return { state, front: front!, back: back! };
   };
   const order = (state: GameState) => weekSchedule(state).jobs.map((job) => job.jobId);
-  const set = (state: GameState, jobId: string, deadlineType: "ASAP" | "Hard Deadline" | "Soft Deadline" | "No Deadline") =>
-    applyMove(state, { type: "deadline", jobId, deadlineType });
+  const set = (
+    state: GameState,
+    jobId: string,
+    deadlineType: "ASAP" | "Hard Deadline" | "Soft Deadline" | "No Deadline"
+  ) => applyMove(state, { type: "deadline", jobId, deadlineType });
 
   it("has two jobs to order", () => {
     expect(two().state.scenario.jobs.length).toBeGreaterThanOrEqual(2);
@@ -932,7 +891,10 @@ describe("deadline type and priority", () => {
     const unlevel = applyMove(state, { type: "priority", jobId: back, priority: 1 }).state;
     if (dueOf(front) !== dueOf(back)) expect(order(unlevel)).toEqual(order(state));
     // Level: give both the same due date, and the lower number goes first.
-    const level = { ...state, scenario: { ...state.scenario, jobs: jobs.map((job) => ({ ...job, dueDate: dueOf(front) })) } };
+    const level = {
+      ...state,
+      scenario: { ...state.scenario, jobs: jobs.map((job) => ({ ...job, dueDate: dueOf(front) })) }
+    };
     const first = order(level)[0]!;
     const second = order(level)[1]!;
     const moved = applyMove(level, { type: "priority", jobId: second, priority: 1 }).state;
@@ -945,7 +907,18 @@ describe("deadline type and priority", () => {
     const level = () => {
       const base = releaseAllDue(busyShop(7));
       const due = base.scenario.jobs[0]!.dueDate;
-      const state: GameState = { ...base, scenario: { ...base.scenario, jobs: base.scenario.jobs.map((job) => ({ ...job, dueDate: due, deadlineType: "Hard Deadline" as const, priority: 3 })) } };
+      const state: GameState = {
+        ...base,
+        scenario: {
+          ...base.scenario,
+          jobs: base.scenario.jobs.map((job) => ({
+            ...job,
+            dueDate: due,
+            deadlineType: "Hard Deadline" as const,
+            priority: 3
+          }))
+        }
+      };
       return { state, queue: order(state) };
     };
     const drop = (state: GameState, moving: string, target: string) => {
@@ -1001,9 +974,21 @@ describe("deadline type and priority", () => {
     it("is refused between jobs that are not level, with the reason", () => {
       const { state, queue } = level();
       const other = applyMove(state, { type: "deadline", jobId: queue[0]!, deadlineType: "Soft Deadline" }).state;
-      expect(placeJob(other, queue[0]!, queue[1]!)).toMatchObject({ refused: expect.stringContaining("deadline type") });
-      const later = { ...state, scenario: { ...state.scenario, jobs: state.scenario.jobs.map((job) => (job.id === queue[0] ? { ...job, dueDate: addDays(job.dueDate!, 1) } : job)) } };
-      expect(placeJob(later, queue[0]!, queue[1]!)).toMatchObject({ refused: expect.stringContaining("not due the same day") });
+      expect(placeJob(other, queue[0]!, queue[1]!)).toMatchObject({
+        refused: expect.stringContaining("deadline type")
+      });
+      const later = {
+        ...state,
+        scenario: {
+          ...state.scenario,
+          jobs: state.scenario.jobs.map((job) =>
+            job.id === queue[0] ? { ...job, dueDate: addDays(job.dueDate!, 1) } : job
+          )
+        }
+      };
+      expect(placeJob(later, queue[0]!, queue[1]!)).toMatchObject({
+        refused: expect.stringContaining("not due the same day")
+      });
       expect(placeJob(state, queue[0]!, queue[0]!)).toBeNull();
       expect(placeJob(state, "nothing", queue[0]!)).toBeNull();
     });
@@ -1012,10 +997,14 @@ describe("deadline type and priority", () => {
       const { state, queue } = level();
       const [a, b] = queue as [string, string];
       // every job at priority 1: nothing can go before the first
-      const top = { ...state, scenario: { ...state.scenario, jobs: state.scenario.jobs.map((job) => ({ ...job, priority: 1 })) } };
+      const top = {
+        ...state,
+        scenario: { ...state.scenario, jobs: state.scenario.jobs.map((job) => ({ ...job, priority: 1 })) }
+      };
       const result = placeJob(top, b, a);
       // the jobs behind can still step back, so the place is found by moving them
-      if (result && "moves" in result) expect(order(result.moves.reduce((at, move) => applyMove(at, move).state, top)).slice(0, 2)).toEqual([b, a]);
+      if (result && "moves" in result)
+        expect(order(result.moves.reduce((at, move) => applyMove(at, move).state, top)).slice(0, 2)).toEqual([b, a]);
       else expect(result).toMatchObject({ refused: expect.stringContaining("no priority") });
     });
   });
@@ -1023,17 +1012,26 @@ describe("deadline type and priority", () => {
   it("starts a new job at priority 3, so it can move either way, and keeps priority between 1 and 5", () => {
     const { state, front } = two();
     expect(state.scenario.jobs.every((job) => job.priority === 3)).toBe(true);
-    for (const priority of [0, 6, 2.5]) expect(applyMove(state, { type: "priority", jobId: front, priority }).refused).toBeDefined();
+    for (const priority of [0, 6, 2.5])
+      expect(applyMove(state, { type: "priority", jobId: front, priority }).refused).toBeDefined();
     expect(applyMove(state, { type: "priority", jobId: front, priority: 3 }).refused).toBeDefined();
-    expect(applyMove(state, { type: "priority", jobId: front, priority: 5 }).state.scenario.jobs.find((job) => job.id === front)!.priority).toBe(5);
+    expect(
+      applyMove(state, { type: "priority", jobId: front, priority: 5 }).state.scenario.jobs.find(
+        (job) => job.id === front
+      )!.priority
+    ).toBe(5);
   });
 });
 
 describe("an item's reorder rule", () => {
   const tickets = (state: GameState, itemId: string) =>
-    (currentPlan(state).items.find((item) => item.itemId === itemId)?.plannedOrders ?? []).map((order) => order.quantity);
-  const policyOf = (state: GameState, itemId: string) => state.scenario.items.find((item) => item.id === itemId)!.policy;
-  const set = (state: GameState, itemId: string, change: ReorderChange) => applyMove(state, { type: "policy", itemId, change });
+    (currentPlan(state).items.find((item) => item.itemId === itemId)?.plannedOrders ?? []).map(
+      (order) => order.quantity
+    );
+  const policyOf = (state: GameState, itemId: string) =>
+    state.scenario.items.find((item) => item.id === itemId)!.policy;
+  const set = (state: GameState, itemId: string, change: ReorderChange) =>
+    applyMove(state, { type: "policy", itemId, change });
 
   it("a fixed amount orders that amount every time", () => {
     const after = set(busyShop(7), "wheel", { reorderingPolicy: "Fixed Reorder Quantity" }).state;
@@ -1065,10 +1063,18 @@ describe("an item's reorder rule", () => {
 
   it("sizes a new rule's first numbers to the supplier's pack, and keeps numbers the player already set", () => {
     // Steel tube comes in packs of 12; sheet metal has a smallest order of 6.
-    expect(policyOf(set(busyShop(7), "tube", { reorderingPolicy: "Fixed Reorder Quantity" }).state, "tube")).toMatchObject({ reorderPoint: 12, reorderQuantity: 12 });
-    const own = set(busyShop(7), "tube", { reorderingPolicy: "Fixed Reorder Quantity", reorderPoint: 30, reorderQuantity: 24 }).state;
+    expect(
+      policyOf(set(busyShop(7), "tube", { reorderingPolicy: "Fixed Reorder Quantity" }).state, "tube")
+    ).toMatchObject({ reorderPoint: 12, reorderQuantity: 12 });
+    const own = set(busyShop(7), "tube", {
+      reorderingPolicy: "Fixed Reorder Quantity",
+      reorderPoint: 30,
+      reorderQuantity: 24
+    }).state;
     expect(policyOf(own, "tube")).toMatchObject({ reorderPoint: 30, reorderQuantity: 24 });
-    const back = set(set(own, "tube", { reorderingPolicy: "Demand-Based Reorder" }).state, "tube", { reorderingPolicy: "Fixed Reorder Quantity" }).state;
+    const back = set(set(own, "tube", { reorderingPolicy: "Demand-Based Reorder" }).state, "tube", {
+      reorderingPolicy: "Fixed Reorder Quantity"
+    }).state;
     expect(policyOf(back, "tube")).toMatchObject({ reorderPoint: 30, reorderQuantity: 24 });
   });
 
@@ -1084,7 +1090,8 @@ describe("an item's reorder rule", () => {
     expect(set(fixed, "wheel", { reorderQuantity: 0 }).refused).toBeDefined();
     expect(set(max, "wheel", { maximumInventoryQuantity: 16 }).refused).toBeDefined();
     expect(set(max, "wheel", { reorderPoint: 32 }).refused).toBeDefined();
-    for (const bad of [-1, 1.5, 501, Number.NaN]) expect(set(state, "wheel", { demandAccumulationSafetyStock: bad }).refused, `${bad}`).toBeDefined();
+    for (const bad of [-1, 1.5, 501, Number.NaN])
+      expect(set(state, "wheel", { demandAccumulationSafetyStock: bad }).refused, `${bad}`).toBeDefined();
     expect(set(state, "nothing", { reorderPoint: 4 }).refused).toBeDefined();
     expect(set(state, "wheel", { reorderingPolicy: "Whenever" as never }).refused).toBeDefined();
     expect(set(state, "wheel", { reorderingPolicy: "Demand-Based Reorder" }).refused).toBeDefined();
@@ -1103,12 +1110,19 @@ describe("an item's reorder rule", () => {
 });
 
 describe("a second machine", () => {
-  const rent = (state: GameState, stationId: "saw" | "welder" | "paint" | "bench" | null) => applyMove(state, { type: "machine", stationId });
-  const put = (state: GameState, personId: "asha" | "bruno" | "chen" | "dara", stationId: Parameters<typeof crewAt>[1] | null) =>
-    applyMove(state, { type: "assign", personId, day: "week", stationId });
+  const rent = (state: GameState, stationId: "saw" | "welder" | "paint" | "bench" | null) =>
+    applyMove(state, { type: "machine", stationId });
+  const put = (
+    state: GameState,
+    personId: "asha" | "bruno" | "chen" | "dara",
+    stationId: Parameters<typeof crewAt>[1] | null
+  ) => applyMove(state, { type: "assign", personId, day: "week", stationId });
   const weldsAt = (state: GameState) => {
     const ops = weekSchedule(state).operations.filter((op) => op.processId === "welder" && op.start !== null);
-    return { first: ops.filter((op) => op.workCenterId === "welder"), second: ops.filter((op) => op.workCenterId === "welder-2") };
+    return {
+      first: ops.filter((op) => op.workCenterId === "welder"),
+      second: ops.filter((op) => op.workCenterId === "welder-2")
+    };
   };
   // A workshop with several welds waiting.
   const shop = () => releaseAllDue(busyShop(7));
@@ -1117,7 +1131,9 @@ describe("a second machine", () => {
     const before = shop();
     const after = rent(before, "welder").state;
     expect(weldsAt(after).second).toEqual([]);
-    expect(weekSchedule(after).jobs.map((job) => job.projectedFinishDay)).toEqual(weekSchedule(before).jobs.map((job) => job.projectedFinishDay));
+    expect(weekSchedule(after).jobs.map((job) => job.projectedFinishDay)).toEqual(
+      weekSchedule(before).jobs.map((job) => job.projectedFinishDay)
+    );
   });
 
   it("with a trained person at each, two welds run at the same time", () => {
@@ -1132,11 +1148,15 @@ describe("a second machine", () => {
   it("no machine runs two jobs at once, and nobody is in two places", () => {
     const state = put(rent(shop(), "welder").state, "chen", "welder-2").state;
     const ops = weekSchedule(state).operations.filter((op) => op.start !== null && op.workCenterId);
-    for (const a of ops) for (const b of ops) {
-      if (a.id >= b.id || !(a.start! < b.end! && b.start! < a.end!)) continue;
-      expect(a.workCenterId, `${a.id} and ${b.id}`).not.toBe(b.workCenterId);
-      expect(a.operators.filter((person) => b.operators.includes(person)), `${a.id} and ${b.id}`).toEqual([]);
-    }
+    for (const a of ops)
+      for (const b of ops) {
+        if (a.id >= b.id || !(a.start! < b.end! && b.start! < a.end!)) continue;
+        expect(a.workCenterId, `${a.id} and ${b.id}`).not.toBe(b.workCenterId);
+        expect(
+          a.operators.filter((person) => b.operators.includes(person)),
+          `${a.id} and ${b.id}`
+        ).toEqual([]);
+      }
   });
 
   it("at the saw, where the machine sets the pace, a second person changes nothing and a second saw does", () => {
@@ -1156,7 +1176,9 @@ describe("a second machine", () => {
   it("at the welder, which is hand work, a second person on the same machine does shorten a weld", () => {
     const base = shop();
     const firstWeld = (state: GameState) =>
-      weekSchedule(state).operations.filter((op) => op.workCenterId === "welder" && op.start !== null).sort((a, b) => a.start! - b.start!)[0]!;
+      weekSchedule(state)
+        .operations.filter((op) => op.workCenterId === "welder" && op.start !== null)
+        .sort((a, b) => a.start! - b.start!)[0]!;
     const together = put(base, "chen", "welder").state;
     expect(firstWeld(together).end!).toBeLessThan(firstWeld(base).end!);
   });
@@ -1219,10 +1241,16 @@ describe("a second machine", () => {
 });
 
 describe("training", () => {
-  const train = (state: GameState, personId: "asha" | "bruno" | "chen" | "dara", stationId: "saw" | "welder" | "paint" | "bench") =>
-    applyMove(state, { type: "train", personId, stationId });
-  const put = (state: GameState, personId: "asha" | "bruno" | "chen" | "dara", stationId: Parameters<typeof crewAt>[1] | null) =>
-    applyMove(state, { type: "assign", personId, day: "week", stationId });
+  const train = (
+    state: GameState,
+    personId: "asha" | "bruno" | "chen" | "dara",
+    stationId: "saw" | "welder" | "paint" | "bench"
+  ) => applyMove(state, { type: "train", personId, stationId });
+  const put = (
+    state: GameState,
+    personId: "asha" | "bruno" | "chen" | "dara",
+    stationId: Parameters<typeof crewAt>[1] | null
+  ) => applyMove(state, { type: "assign", personId, day: "week", stationId });
   const fee = { label: "Training, Chen on the Assembly Bench", amount: -TRAINING_FEE };
 
   it("a person in training cannot work the station this week, and can from next Monday", () => {
@@ -1237,7 +1265,10 @@ describe("training", () => {
 
   it("Carbon's scheduler gives the trained person work at the new station, and none before the training", () => {
     const alone = (state: GameState) => put(put(state, "dara", null).state, "asha", "saw").state;
-    const benchWork = (state: GameState) => weekSchedule(state).operations.filter((op) => op.workCenterId === "bench" && op.start !== null && op.start < weekSchedule(state).now + 5 * DAY_MS);
+    const benchWork = (state: GameState) =>
+      weekSchedule(state).operations.filter(
+        (op) => op.workCenterId === "bench" && op.start !== null && op.start < weekSchedule(state).now + 5 * DAY_MS
+      );
     const next = releaseAllDue(advanceWeek(train(releaseAllDue(busyShop(7)), "chen", "bench").state));
     // With Dara off the floor the bench has nobody, so it makes nothing this week.
     expect(benchWork(alone(next))).toEqual([]);
@@ -1246,10 +1277,17 @@ describe("training", () => {
     // A step that runs into next week is finished by the bench's usual crew; this week it is Chen's alone.
     const friday = weekSchedule(staffed).now + 5 * DAY_MS;
     expect(benchWork(staffed).every((op) => op.operators.includes("chen"))).toBe(true);
-    expect(benchWork(staffed).filter((op) => op.end! <= friday).every((op) => op.operators.join() === "chen")).toBe(true);
+    expect(
+      benchWork(staffed)
+        .filter((op) => op.end! <= friday)
+        .every((op) => op.operators.join() === "chen")
+    ).toBe(true);
     // The same crew plan forced onto a run without the training gives Chen no bench work: the ability is what counts.
     const untrained = releaseAllDue(advanceWeek(releaseAllDue(busyShop(7))));
-    const forced: GameState = { ...alone(untrained), roster: { ...alone(untrained).roster, chen: ["bench", "bench", "bench", "bench", "bench"] } };
+    const forced: GameState = {
+      ...alone(untrained),
+      roster: { ...alone(untrained).roster, chen: ["bench", "bench", "bench", "bench", "bench"] }
+    };
     expect(benchWork(forced).some((op) => op.operators.includes("chen"))).toBe(false);
   });
 
@@ -1269,9 +1307,15 @@ describe("training", () => {
     expect(train(state, "chen", "welder").refused).toBe("Chen is already trained on the Welder.");
     const learning = train(state, "chen", "bench").state;
     expect(train(learning, "chen", "bench").refused).toBe("Chen is already learning the Assembly Bench.");
-    expect(train(advanceWeek(learning), "chen", "bench").refused).toBe("Chen is already trained on the Assembly Bench.");
-    expect(applyMove(state, { type: "train", personId: "chen", stationId: "lathe" as never }).refused).toBe("There is no such station.");
-    expect(applyMove(state, { type: "train", personId: "eve" as never, stationId: "saw" }).refused).toBe("There is no such person.");
+    expect(train(advanceWeek(learning), "chen", "bench").refused).toBe(
+      "Chen is already trained on the Assembly Bench."
+    );
+    expect(applyMove(state, { type: "train", personId: "chen", stationId: "lathe" as never }).refused).toBe(
+      "There is no such station."
+    );
+    expect(applyMove(state, { type: "train", personId: "eve" as never, stationId: "saw" }).refused).toBe(
+      "There is no such person."
+    );
     // Somebody else may learn the same station, and one person may learn two.
     expect(train(learning, "bruno", "bench").refused).toBeUndefined();
     expect(plannedCharges(train(learning, "chen", "saw").state)).toHaveLength(2);
@@ -1313,7 +1357,9 @@ describe("a step the week ends on", () => {
         const next = advanceWeek(state);
         const report = next.history.at(-1)!;
         for (const slot of report.slots.filter((entry) => entry.finished)) {
-          expect((slot.end / 60_000) % 15, `seed ${seed} week ${week} ${slot.operationId} ends on a quarter hour`).toBe(0);
+          expect((slot.end / 60_000) % 15, `seed ${seed} week ${week} ${slot.operationId} ends on a quarter hour`).toBe(
+            0
+          );
         }
         if (next.phase === "planning") {
           const after = weekSchedule(next);

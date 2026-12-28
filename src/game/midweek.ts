@@ -31,7 +31,8 @@ export function samePast(before: WeekReport, after: WeekReport, at: number): boo
   if (old.length !== now.length) return false;
   for (const slot of old) {
     const twin = now.find((other) => other.operationId === slot.operationId);
-    if (!twin || twin.jobId !== slot.jobId || twin.stationId !== slot.stationId || twin.start !== slot.start) return false;
+    if (!twin || twin.jobId !== slot.jobId || twin.stationId !== slot.stationId || twin.start !== slot.start)
+      return false;
     // A step still running when the clock stopped may end at another time, but not before the clock.
     if (twin.end !== slot.end && (slot.end <= at || twin.end <= at)) return false;
   }
@@ -70,7 +71,9 @@ export function stopTheClock(weekStart: GameState, at: number, move: MidweekMove
       if (days.length === 0) return refuse(`${person} is away for the rest of the week.`);
       if (days.every((d) => weekStart.roster[move.personId]?.[d] === move.stationId)) {
         return refuse(
-          move.stationId ? `${person} is already at the ${placeName(move.stationId)} for the rest of the week.` : `${person} is already off the floor for the rest of the week.`
+          move.stationId
+            ? `${person} is already at the ${placeName(move.stationId)} for the rest of the week.`
+            : `${person} is already off the floor for the rest of the week.`
         );
       }
       for (const d of days) {
@@ -86,7 +89,8 @@ export function stopTheClock(weekStart: GameState, at: number, move: MidweekMove
       const shift = weekStart.overtime[move.stationId];
       if (shift === "saturday") return refuse(`The ${name} already works this Saturday.`);
       // A station has one kind of overtime, and the evenings of this week are partly worked.
-      if (shift === "evening") return refuse(`The ${name} already works evenings this week. A station gets one kind of overtime.`);
+      if (shift === "evening")
+        return refuse(`The ${name} already works evenings this week. A station gets one kind of overtime.`);
       const next = applyMove(changed, { type: "overtime", stationId: move.stationId, shift: "saturday" });
       if (next.refused) return refuse(next.refused);
       changed = next.state;
@@ -96,7 +100,8 @@ export function stopTheClock(weekStart: GameState, at: number, move: MidweekMove
       const po = weekStart.scenario.purchaseOrders.find((entry) => entry.id === move.poId);
       if (!po) return refuse("That purchase order is not open.");
       // In planning a second press takes the request back. Mid-week the truck is already coming sooner.
-      if (weekStart.expeditedThisWeek[po.id] !== undefined) return refuse("The supplier has already brought that truck in sooner once.");
+      if (weekStart.expeditedThisWeek[po.id] !== undefined)
+        return refuse("The supplier has already brought that truck in sooner once.");
       const today = addDays(monday, day);
       if (po.dueDate <= today) return refuse("That truck has already arrived.");
       const next = applyMove(changed, { type: "expedite", poId: po.id });
@@ -110,7 +115,9 @@ export function stopTheClock(weekStart: GameState, at: number, move: MidweekMove
         ...next.state,
         scenario: {
           ...next.state.scenario,
-          purchaseOrders: next.state.scenario.purchaseOrders.map((entry) => (entry.id === po.id ? { ...entry, dueDate } : entry))
+          purchaseOrders: next.state.scenario.purchaseOrders.map((entry) =>
+            entry.id === po.id ? { ...entry, dueDate } : entry
+          )
         }
       };
       break;

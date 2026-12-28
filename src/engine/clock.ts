@@ -2,17 +2,14 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { fromAbsolute } from "@internationalized/date";
 import { type LocalDay, localDayOf } from "@carbon/planning/scheduling/date-utils.ts";
+import { fromAbsolute } from "@internationalized/date";
 
 // A timeline longer than this is a scenario gone wrong, not a schedule to draw.
 const MAX_DAYS = 400;
 
 /** The plant's wall clock at an instant: its day and its time, as HH:MM. */
-export function plantTime(
-  ms: number,
-  timeZone: string
-): { day: string; time: string } {
+export function plantTime(ms: number, timeZone: string): { day: string; time: string } {
   const local = fromAbsolute(ms, timeZone);
   const two = (n: number) => String(n).padStart(2, "0");
   return {
@@ -26,11 +23,7 @@ export function plantTime(
  * timeline. A day is as long as the plant's clock makes it, so the day a
  * clock change falls on is 23 or 25 hours.
  */
-export function plantDays(
-  from: number,
-  to: number,
-  timeZone: string
-): LocalDay[] {
+export function plantDays(from: number, to: number, timeZone: string): LocalDay[] {
   const days: LocalDay[] = [];
   let cursor = from;
   while (cursor < to && days.length < MAX_DAYS) {

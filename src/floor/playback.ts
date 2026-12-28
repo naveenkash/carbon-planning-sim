@@ -89,7 +89,13 @@ const SHIP_TURN = { side: 1, back: 12.5 } as const;
  * a quarter turn backing in behind it, then straight back to the door. It ends with its doors at the
  * building and its nose to the road, as a delivery truck stands at a dock.
  */
-export function truckIn(from: Point, to: Point, u: number, side: 1 | -1 = 1, turnBack = 12): { at: Point; heading: number } {
+export function truckIn(
+  from: Point,
+  to: Point,
+  u: number,
+  side: 1 | -1 = 1,
+  turnBack = 12
+): { at: Point; heading: number } {
   const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
   const inward = Math.atan2(to[1] - from[1], to[0] - from[0]);
   if (length < 1e-6) return { at: to, heading: inward + Math.PI };
@@ -103,23 +109,32 @@ export function truckIn(from: Point, to: Point, u: number, side: 1 | -1 = 1, tur
   const total = legs.reduce((sum, leg) => sum + leg, 0);
   let left = Math.min(1, Math.max(0, u)) * total;
   const turnAt: Point = [to[0] - dir[0] * back, to[1] - dir[1] * back];
-  const along = (base: Point, a: number, b: number): Point => [base[0] + dir[0] * a + out[0] * b, base[1] + dir[1] * a + out[1] * b];
-  if (left <= legs[0]!) return { at: along(from, left, 0), heading: inward };
+  const alongLane = (base: Point, a: number, b: number): Point => [
+    base[0] + dir[0] * a + out[0] * b,
+    base[1] + dir[1] * a + out[1] * b
+  ];
+  if (left <= legs[0]!) return { at: alongLane(from, left, 0), heading: inward };
   left -= legs[0]!;
   if (left <= legs[1]!) {
     // Forward, swinging out to the side.
     const turned = (left / legs[1]!) * (Math.PI / 2);
-    return { at: along(turnAt, Math.sin(turned) * radius, (1 - Math.cos(turned)) * radius), heading: inward + side * turned };
+    return {
+      at: alongLane(turnAt, Math.sin(turned) * radius, (1 - Math.cos(turned)) * radius),
+      heading: inward + side * turned
+    };
   }
   left -= legs[1]!;
   if (left <= legs[2]!) {
     // Backing, swinging its tail in behind it towards the door.
     const turned = (left / legs[2]!) * (Math.PI / 2);
-    return { at: along(turnAt, radius + (1 - Math.cos(turned)) * radius, (1 - Math.sin(turned)) * radius), heading: inward + side * (Math.PI / 2 + turned) };
+    return {
+      at: alongLane(turnAt, radius + (1 - Math.cos(turned)) * radius, (1 - Math.sin(turned)) * radius),
+      heading: inward + side * (Math.PI / 2 + turned)
+    };
   }
   left -= legs[2]!;
   const share = legs[3]! > 0 ? left / legs[3]! : 1;
-  return { at: along(turnAt, 2 * radius + share * (back - 2 * radius), 0), heading: inward + Math.PI };
+  return { at: alongLane(turnAt, 2 * radius + share * (back - 2 * radius), 0), heading: inward + Math.PI };
 }
 
 /** A truck is unloaded this long after it backs in. */
@@ -217,7 +232,7 @@ function along(path: Point[], k: number): Point {
 }
 
 function nightAt(t: number): number {
-  const hour = ((t % DAY_MS) + DAY_MS) % DAY_MS / HOUR_MS;
+  const hour = (((t % DAY_MS) + DAY_MS) % DAY_MS) / HOUR_MS;
   if (hour >= 7 && hour <= 18) return 0;
   const fromDay = hour < 7 ? 7 - hour : hour - 18;
   return Math.min(1, fromDay / 3);
@@ -287,11 +302,7 @@ export function lineUp(actors: Actor[]): Actor[] {
 /**
  * The floor at instant `t` (epoch ms) of the week in `report`.
  */
-export function frameAt(
-  report: WeekReport,
-  layout: Layout,
-  t: number
-): Frame {
+export function frameAt(report: WeekReport, layout: Layout, t: number): Frame {
   const stations: Record<string, StationState> = {};
   const crew: Record<string, number> = {};
   const who: Record<string, string[]> = {};
@@ -342,16 +353,33 @@ export function frameAt(
   for (const [jobId, slots] of byJob) {
     const end = slots[slots.length - 1]!;
     if (end.finished && report.completed.some((c) => c.jobId === jobId))
-      uses.push({ id: `away:${jobId}`, from: end.end + TRAVEL / 2, until: end.end + TRAVEL + SET_DOWN_REST, prefer: [stock, setOut] });
+      uses.push({
+        id: `away:${jobId}`,
+        from: end.end + TRAVEL / 2,
+        until: end.end + TRAVEL + SET_DOWN_REST,
+        prefer: [stock, setOut]
+      });
     const leave = leaves.get(jobId);
-    if (leave !== undefined) uses.push({ id: `out:${jobId}`, from: leave - SET_DOWN_REST, until: leave + FORK_LIFT_TIME, prefer: [setOut, stock] });
+    if (leave !== undefined)
+      uses.push({
+        id: `out:${jobId}`,
+        from: leave - SET_DOWN_REST,
+        until: leave + FORK_LIFT_TIME,
+        prefer: [setOut, stock]
+      });
   }
   for (const day of receiptDays)
-    uses.push({ id: `load:${day}`, from: unloadAt(day) + TRAVEL / 2, until: unloadAt(day) + TRAVEL + SET_DOWN_REST, prefer: [stock, setOut] });
+    uses.push({
+      id: `load:${day}`,
+      from: unloadAt(day) + TRAVEL / 2,
+      until: unloadAt(day) + TRAVEL + SET_DOWN_REST,
+      prefer: [stock, setOut]
+    });
   const shelf = new Map<string, Point>();
   const taken: { spot: Point; until: number }[] = [];
   for (const use of uses.sort((a, b) => a.from - b.from || (a.id < b.id ? -1 : 1))) {
-    const spot = use.prefer.find((p) => !taken.some((other) => other.spot === p && other.until > use.from)) ?? use.prefer[0]!;
+    const spot =
+      use.prefer.find((p) => !taken.some((other) => other.spot === p && other.until > use.from)) ?? use.prefer[0]!;
     taken.push({ spot, until: use.until });
     shelf.set(use.id, spot);
   }
@@ -365,7 +393,14 @@ export function frameAt(
         last.slots.push(slot);
         last.end = slot.end;
         last.finished = slot.finished;
-      } else visits.push({ stationId: slot.stationId, start: slot.start, end: slot.end, finished: slot.finished, slots: [slot] });
+      } else
+        visits.push({
+          stationId: slot.stationId,
+          start: slot.start,
+          end: slot.end,
+          finished: slot.finished,
+          slots: [slot]
+        });
     }
     /** Where the cart is during a visit: it moves from the way in to the way out as the step is worked. */
     const within = (visit: Visit, at: number): Point => {
@@ -386,7 +421,14 @@ export function frameAt(
     const setOutAt = shelf.get(`out:${jobId}`) ?? setOut;
     // Finished work is carried to the shelf, and what a new job is made on is carried out from it.
     if (done && last.finished)
-      trips.push({ key: `job:${jobId}`, prop, from: layout.stations[last.stationId]!.out, to: putAwayAt, pick: last.end, rests: true });
+      trips.push({
+        key: `job:${jobId}`,
+        prop,
+        from: layout.stations[last.stationId]!.out,
+        to: putAwayAt,
+        pick: last.end,
+        rests: true
+      });
     if (first.start > report.start)
       trips.push({
         key: `job:${jobId}`,
@@ -456,7 +498,8 @@ export function frameAt(
         break;
       }
     }
-    if (at) actors.push({ key: `job:${jobId}`, prop, x: at[0], y: at[1], alpha, queue, rank, ...(parked ? { parked } : {}) });
+    if (at)
+      actors.push({ key: `job:${jobId}`, prop, x: at[0], y: at[1], alpha, queue, rank, ...(parked ? { parked } : {}) });
   }
   lineUp(actors);
 
@@ -484,9 +527,21 @@ export function frameAt(
     const visible = actors.find((actor) => actor.key === trip.key);
     // Before it is fetched, and after it is set down, the load stands on the floor.
     if (!visible && trip.appear !== undefined && t >= trip.appear && t < trip.pick)
-      actors.push({ key: trip.key, prop: trip.prop, x: trip.from[0], y: trip.from[1], alpha: Math.min(1, ((t - trip.appear) / SET_DOWN_REST) * 4) });
+      actors.push({
+        key: trip.key,
+        prop: trip.prop,
+        x: trip.from[0],
+        y: trip.from[1],
+        alpha: Math.min(1, ((t - trip.appear) / SET_DOWN_REST) * 4)
+      });
     if (!visible && trip.rests && t >= down && t < down + SET_DOWN_REST)
-      actors.push({ key: trip.key, prop: trip.prop, x: trip.to[0], y: trip.to[1], alpha: Math.min(1, (1 - (t - down) / SET_DOWN_REST) * 4) });
+      actors.push({
+        key: trip.key,
+        prop: trip.prop,
+        x: trip.to[0],
+        y: trip.to[1],
+        alpha: Math.min(1, (1 - (t - down) / SET_DOWN_REST) * 4)
+      });
     if (t < trip.pick - FORK_LEAD || t >= down + FORK_LEAD) continue;
 
     if (t < trip.pick) {
@@ -495,16 +550,33 @@ export function frameAt(
     } else if (t < down) {
       const lifting = t < trip.pick + FORK_LIFT_TIME;
       const lowering = t >= down - FORK_LIFT_TIME;
-      if (lifting) forklift = { at: stand(trip.from), heading: facing(trip.from), lift: ease((t - trip.pick) / FORK_LIFT_TIME) };
-      else if (lowering) forklift = { at: stand(trip.to), heading: facing(trip.to), lift: ease((down - t) / FORK_LIFT_TIME) };
+      if (lifting)
+        forklift = { at: stand(trip.from), heading: facing(trip.from), lift: ease((t - trip.pick) / FORK_LIFT_TIME) };
+      else if (lowering)
+        forklift = { at: stand(trip.to), heading: facing(trip.to), lift: ease((down - t) / FORK_LIFT_TIME) };
       else {
-        const drive = pose(route(stand(trip.from), stand(trip.to)), (t - trip.pick - FORK_LIFT_TIME) / (TRAVEL - 2 * FORK_LIFT_TIME));
+        const drive = pose(
+          route(stand(trip.from), stand(trip.to)),
+          (t - trip.pick - FORK_LIFT_TIME) / (TRAVEL - 2 * FORK_LIFT_TIME)
+        );
         // It backs away from where the load stood, then drives forward.
         forklift = { at: drive.at, heading: drive.leg === 0 ? facing(trip.from) : drive.heading, lift: 1 };
       }
-      const held: Point = [forklift.at[0] + Math.cos(forklift.heading) * FORK_REACH, forklift.at[1] + Math.sin(forklift.heading) * FORK_REACH];
+      const held: Point = [
+        forklift.at[0] + Math.cos(forklift.heading) * FORK_REACH,
+        forklift.at[1] + Math.sin(forklift.heading) * FORK_REACH
+      ];
       const riding = actors.find((actor) => actor.key === trip.key);
-      if (riding) Object.assign(riding, { x: held[0], y: held[1], alpha: 1, carried: true, queue: undefined, rank: undefined, wait: undefined });
+      if (riding)
+        Object.assign(riding, {
+          x: held[0],
+          y: held[1],
+          alpha: 1,
+          carried: true,
+          queue: undefined,
+          rank: undefined,
+          wait: undefined
+        });
       else actors.push({ key: trip.key, prop: trip.prop, x: held[0], y: held[1], alpha: 1, carried: true });
     } else {
       const drive = pose(route(stand(trip.to), FORKLIFT_PARK), (t - down) / FORK_LEAD);
@@ -528,7 +600,10 @@ export function frameAt(
     const { at, heading } =
       t < arrive
         ? truckIn(from, to, (t - (arrive - drive)) / drive, turn.side, turn.back)
-        : { at: t > leave ? lerp(to, from, (t - leave) / drive) : to, heading: Math.atan2(from[1] - to[1], from[0] - to[0]) };
+        : {
+            at: t > leave ? lerp(to, from, (t - leave) / drive) : to,
+            heading: Math.atan2(from[1] - to[1], from[0] - to[0])
+          };
     actors.push({ key, prop: "truck", x: at[0], y: at[1], alpha: 1, heading });
   };
   for (const day of receiptDays) {
@@ -542,5 +617,13 @@ export function frameAt(
   }
 
   const hour = (((t % DAY_MS) + DAY_MS) % DAY_MS) / HOUR_MS;
-  return { stations, crew, who, actors, forklift: { x: forklift.at[0], y: forklift.at[1], heading: forklift.heading, lift: forklift.lift }, night: nightAt(t), hour };
+  return {
+    stations,
+    crew,
+    who,
+    actors,
+    forklift: { x: forklift.at[0], y: forklift.at[1], heading: forklift.heading, lift: forklift.lift },
+    night: nightAt(t),
+    hour
+  };
 }

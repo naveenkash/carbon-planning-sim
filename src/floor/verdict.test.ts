@@ -8,7 +8,16 @@ const ran = (state: GameState): WeekReport => advanceWeek(state).history.at(-1)!
 const titles = (report: WeekReport, left = 0) => weekVerdict(report, left).map((lesson) => lesson.title);
 
 /** A report with nothing in it but the fields a test sets. */
-const quiet = (over: Partial<WeekReport>): WeekReport => ({ ...ran(newGame(7)), slots: [], shipped: [], cancelled: [], calls: [], charges: [], waiting: [], ...over });
+const quiet = (over: Partial<WeekReport>): WeekReport => ({
+  ...ran(newGame(7)),
+  slots: [],
+  shipped: [],
+  cancelled: [],
+  calls: [],
+  charges: [],
+  waiting: [],
+  ...over
+});
 
 describe("weekVerdict", () => {
   it("says nothing was made when no job was released, and sends the player to the tickets", () => {
@@ -26,22 +35,54 @@ describe("weekVerdict", () => {
 
   it("blames late work on the full station when one was full, and on a late start when none was", () => {
     const base = ran(releaseAllDue(newGame(7)));
-    const shipped = [{ orderId: "SO-T", customer: "Test Customer", itemId: "city-bike", quantity: 1, day: base.startDay, lateDays: 3, paid: 70 }];
+    const shipped = [
+      {
+        orderId: "SO-T",
+        customer: "Test Customer",
+        itemId: "city-bike",
+        quantity: 1,
+        day: base.startDay,
+        lateDays: 3,
+        paid: 70
+      }
+    ];
     const slack = weekVerdict({ ...base, slots: [], shipped }, 0).find((lesson) => lesson.title.includes("late"))!;
     expect(slack.title).toBe("Test Customer’s order shipped 3 days late");
     expect(slack.next).toContain("started too late");
 
     const [stationId, windows] = Object.entries(base.openHours)[0]!;
-    const packed = windows.map((open, i) => ({ ...base.slots[0]!, operationId: `full-${i}`, stationId, start: open.start, end: open.end }));
+    const packed = windows.map((open, i) => ({
+      ...base.slots[0]!,
+      operationId: `full-${i}`,
+      stationId,
+      start: open.start,
+      end: open.end
+    }));
     const tight = weekVerdict({ ...base, slots: packed, shipped }, 0).find((lesson) => lesson.title.includes("late"))!;
     expect(tight.next).toContain("held everything else up");
   });
 
   it("advises a second person where the work is hand work, and a second machine where the machine sets the pace", () => {
     const base = ran(releaseAllDue(newGame(7)));
-    const shipped = [{ orderId: "SO-T", customer: "Test Customer", itemId: "city-bike", quantity: 1, day: base.startDay, lateDays: 3, paid: 70 }];
+    const shipped = [
+      {
+        orderId: "SO-T",
+        customer: "Test Customer",
+        itemId: "city-bike",
+        quantity: 1,
+        day: base.startDay,
+        lateDays: 3,
+        paid: 70
+      }
+    ];
     const advice = (stationId: string) => {
-      const packed = base.openHours[stationId]!.map((open, i) => ({ ...base.slots[0]!, operationId: `full-${i}`, stationId, start: open.start, end: open.end }));
+      const packed = base.openHours[stationId]!.map((open, i) => ({
+        ...base.slots[0]!,
+        operationId: `full-${i}`,
+        stationId,
+        start: open.start,
+        end: open.end
+      }));
       return weekVerdict({ ...base, slots: packed, shipped }, 0).find((lesson) => lesson.title.includes("late"))!.next;
     };
     expect(advice("welder")).toContain("put a second person on it");
@@ -54,12 +95,43 @@ describe("weekVerdict", () => {
   it("says which made part a finished job waits for, once for one job and once for many", () => {
     const names = (id: string) => ({ frame: "Frame", "cargo-box": "Cargo Box" })[id] ?? id;
     const one = weekVerdict(quiet({ waiting: [{ jobId: "City Bike job 3", itemId: "frame" }] }), 0, false, 0, names);
-    expect(one.map((lesson) => lesson.title)).toContain("City Bike job 3 could not be finished: its Frame was not made yet");
-    const many = weekVerdict(quiet({ waiting: [{ jobId: "A", itemId: "frame" }, { jobId: "B", itemId: "frame" }, { jobId: "C", itemId: "cargo-box" }] }), 0, false, 0, names);
-    expect(many.map((lesson) => lesson.title)).toContain("3 jobs could not be finished: their Frame and Cargo Box were not made yet");
-    const same = weekVerdict(quiet({ waiting: [{ jobId: "A", itemId: "frame" }, { jobId: "B", itemId: "frame" }] }), 0, false, 0, names);
+    expect(one.map((lesson) => lesson.title)).toContain(
+      "City Bike job 3 could not be finished: its Frame was not made yet"
+    );
+    const many = weekVerdict(
+      quiet({
+        waiting: [
+          { jobId: "A", itemId: "frame" },
+          { jobId: "B", itemId: "frame" },
+          { jobId: "C", itemId: "cargo-box" }
+        ]
+      }),
+      0,
+      false,
+      0,
+      names
+    );
+    expect(many.map((lesson) => lesson.title)).toContain(
+      "3 jobs could not be finished: their Frame and Cargo Box were not made yet"
+    );
+    const same = weekVerdict(
+      quiet({
+        waiting: [
+          { jobId: "A", itemId: "frame" },
+          { jobId: "B", itemId: "frame" }
+        ]
+      }),
+      0,
+      false,
+      0,
+      names
+    );
     expect(same.map((lesson) => lesson.title)).toContain("2 jobs could not be finished: their Frame was not made yet");
-    expect(weekVerdict(quiet({}), 0).map((lesson) => lesson.title).join()).not.toContain("could not be finished");
+    expect(
+      weekVerdict(quiet({}), 0)
+        .map((lesson) => lesson.title)
+        .join()
+    ).not.toContain("could not be finished");
   });
 
   it("counts a station as empty only on days it had work to do", () => {
@@ -94,11 +166,16 @@ describe("weekVerdict", () => {
     const verdict = weekVerdict(report, 2);
     expect(verdict[0]!.title).toBe("Parts were flown in for $400");
     expect(verdict.filter((lesson) => lesson.tone === "bad")).toHaveLength(3);
-    expect(verdict.filter((lesson) => lesson.tone === "good").map((lesson) => lesson.title)).toEqual(["1 order shipped on time"]);
+    expect(verdict.filter((lesson) => lesson.tone === "good").map((lesson) => lesson.title)).toEqual([
+      "1 order shipped on time"
+    ]);
   });
 
   it("leaves a small holding cost unsaid", () => {
-    const report = quiet({ slots: ran(releaseAllDue(newGame(7))).slots.slice(0, 1), charges: [{ label: "Cost of keeping stock", amount: -79 }] });
+    const report = quiet({
+      slots: ran(releaseAllDue(newGame(7))).slots.slice(0, 1),
+      charges: [{ label: "Cost of keeping stock", amount: -79 }]
+    });
     expect(titles(report).join()).not.toContain("shelf");
   });
 
@@ -117,9 +194,28 @@ describe("weekVerdict", () => {
   it("opens a clean week with what went right, and warns about a full station before anything is late", () => {
     const base = ran(releaseAllDue(newGame(7)));
     const [stationId, windows] = Object.entries(base.openHours)[0]!;
-    const packed = windows.map((open, n) => ({ ...base.slots[0]!, operationId: `full-${n}`, stationId, start: open.start, end: open.end }));
-    const shipped = [{ orderId: "SO-T", customer: "Test Customer", itemId: "city-bike", quantity: 1, day: base.startDay, lateDays: 0, paid: 500 }];
-    const verdict = weekVerdict(quiet({ slots: packed, shipped, charges: [{ label: "Cost of keeping stock", amount: -300 }] }), 0);
+    const packed = windows.map((open, n) => ({
+      ...base.slots[0]!,
+      operationId: `full-${n}`,
+      stationId,
+      start: open.start,
+      end: open.end
+    }));
+    const shipped = [
+      {
+        orderId: "SO-T",
+        customer: "Test Customer",
+        itemId: "city-bike",
+        quantity: 1,
+        day: base.startDay,
+        lateDays: 0,
+        paid: 500
+      }
+    ];
+    const verdict = weekVerdict(
+      quiet({ slots: packed, shipped, charges: [{ label: "Cost of keeping stock", amount: -300 }] }),
+      0
+    );
     expect(verdict.map((lesson) => lesson.tone)).toEqual(["good", "note"]);
     expect(verdict[1]!.title).toContain("had no hours to spare");
     // The same full station in a week that shipped late is named in the fault, not said twice.
@@ -137,10 +233,15 @@ describe("weekVerdict", () => {
   });
 
   it("calls unshipped orders at the close what they are, not customers who walked away", () => {
-    const cancelled = [{ orderId: "SO-A", customer: "A" }, { orderId: "SO-B", customer: "B" }];
+    const cancelled = [
+      { orderId: "SO-A", customer: "A" },
+      { orderId: "SO-B", customer: "B" }
+    ];
     const slots = ran(releaseAllDue(newGame(7))).slots.slice(0, 1);
     expect(titles(quiet({ slots, cancelled }))[0]).toBe("2 customers gave up waiting");
-    expect(weekVerdict(quiet({ slots, cancelled }), 0, true)[0]!.title).toBe("2 orders were still not shipped when the run closed");
+    expect(weekVerdict(quiet({ slots, cancelled }), 0, true)[0]!.title).toBe(
+      "2 orders were still not shipped when the run closed"
+    );
   });
 
   it("warns about open orders past their due day instead of calling the week quiet", () => {
@@ -150,6 +251,10 @@ describe("weekVerdict", () => {
     expect(warned.map((lesson) => lesson.title)).toEqual(["1 order is past the due day and not shipped"]);
     expect(weekVerdict(quiet({ slots }), 0, false, 3)[0]!.title).toBe("3 orders are past the due day and not shipped");
     // At the close they are already counted as unshipped orders.
-    expect(weekVerdict(quiet({ slots }), 0, true, 3).map((lesson) => lesson.title).join()).not.toContain("past the due day");
+    expect(
+      weekVerdict(quiet({ slots }), 0, true, 3)
+        .map((lesson) => lesson.title)
+        .join()
+    ).not.toContain("past the due day");
   });
 });

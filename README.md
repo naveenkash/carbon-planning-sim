@@ -61,8 +61,9 @@ move. A wall between you and the floor drops out of the way.
 | `external/carbon/` | Carbon, as a git submodule pinned to one commit. Never edited here. |
 | `src/engine/` | The simulator: it turns a small shop into the inputs Carbon's MRP and scheduler take, and runs them in a browser. `api.d.ts` is the part the game uses. |
 | `src/game/` | The game's rules: moves, the week step, money. Pure and tested. |
-| `src/floor/` | `playback.ts` says what the floor shows at any instant of a week, `story.ts` tells the week as events, and `Scene.ts` draws it with three.js. |
-| `src/ui/` | The React screen. |
+| `src/floor/` | `playback.ts` says what the floor shows at any instant of a week and `story.ts` tells the week as events. `scene/` draws it with three.js, one file per thing on the floor. |
+| `src/ui/` | The React screen: `App.tsx`, the screen's state in `screen/`, and one folder per part of the screen. |
+| `src/sound/` | The game's sounds, made in the browser. |
 | `art/` | `factory.py` models the workshop in Blender and exports every model. |
 | `public/models/` | The exported models and `layout.json`. Committed, so a build needs no Blender. |
 | `scripts/` | `typecheck-engine.mjs`, `balance.ts` and its runner. |
@@ -72,12 +73,17 @@ move. A wall between you and the floor drops out of the way.
 ```bash
 pnpm test          # rules, playback and the engine contract
 pnpm typecheck
+pnpm lint          # oxlint
+pnpm format        # oxfmt, also sorts imports
+pnpm check         # format, lint, both typechecks and the tests: what CI runs
 pnpm build
 pnpm balance 500   # play 500 seeded runs with fixed strategies
 pnpm typecheck:engine   # src/engine against Carbon's source
 pnpm update-carbon      # move external/carbon to Carbon's newest main
 blender -b -P art/factory.py   # rebuild every model in public/models
 ```
+
+How the code is laid out and the rules it follows are in [AGENTS.md](AGENTS.md).
 
 ## Keeping in step with Carbon
 

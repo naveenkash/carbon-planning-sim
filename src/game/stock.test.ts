@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { busyShop } from "./busy-shop.ts";
 import { describe, expect, it } from "vitest";
+import { busyShop } from "./busy-shop.ts";
 import { applyMove, currentPlan, newGame } from "./game.ts";
 import { product, stockLines, ticketParts } from "./stock.ts";
 import type { GameState } from "./types.ts";
 
-const line = (state: GameState, itemId: string) => stockLines(state, currentPlan(state)).find((entry) => entry.itemId === itemId)!;
+const line = (state: GameState, itemId: string) =>
+  stockLines(state, currentPlan(state)).find((entry) => entry.itemId === itemId)!;
 
 /** Releases the first ticket of a type for an item, if MRP has one. */
 function release(state: GameState, type: "Make" | "Buy", itemId?: string) {
@@ -19,12 +20,22 @@ function release(state: GameState, type: "Make" | "Buy", itemId?: string) {
 describe("the stock page", () => {
   it("lists what the shop sells first, then what it makes, then what it buys", () => {
     const state = newGame(36);
-    expect(stockLines(state, currentPlan(state)).map((entry) => entry.group)).toEqual(["sell", "sell", "make", "make", "buy", "buy", "buy"]);
+    expect(stockLines(state, currentPlan(state)).map((entry) => entry.group)).toEqual([
+      "sell",
+      "sell",
+      "make",
+      "make",
+      "buy",
+      "buy",
+      "buy"
+    ]);
   });
 
   it("counts customer orders as what a bike is needed for", () => {
     const state = newGame(36);
-    const ordered = state.orders.filter((order) => order.itemId === "city-bike").reduce((sum, order) => sum + order.quantity, 0);
+    const ordered = state.orders
+      .filter((order) => order.itemId === "city-bike")
+      .reduce((sum, order) => sum + order.quantity, 0);
     expect(line(state, "city-bike").needed).toBe(ordered);
   });
 
@@ -33,7 +44,8 @@ describe("the stock page", () => {
     const { items, jobs } = state.scenario;
     for (const id of ["frame", "cargo-box", "wheel", "tube", "sheet"]) {
       const used = jobs.reduce((sum, job) => {
-        const perUnit = items.find((item) => item.id === job.itemId)?.bom.find((part) => part.itemId === id)?.quantity ?? 0;
+        const perUnit =
+          items.find((item) => item.id === job.itemId)?.bom.find((part) => part.itemId === id)?.quantity ?? 0;
         return sum + perUnit * job.quantity;
       }, 0);
       expect(line(state, id).needed).toBe(used);
@@ -79,7 +91,9 @@ describe("the stock page", () => {
     const state = newGame(36);
     const lastDay = "2027-01-10";
     for (const item of currentPlan(state).items) {
-      const due = item.plannedOrders.filter((order) => order.releaseDate <= lastDay).reduce((sum, order) => sum + order.quantity, 0);
+      const due = item.plannedOrders
+        .filter((order) => order.releaseDate <= lastDay)
+        .reduce((sum, order) => sum + order.quantity, 0);
       expect(line(state, item.itemId).suggested).toBe(due);
     }
   });
@@ -160,7 +174,14 @@ describe("the time each item of a product takes", () => {
 
   it("lists every item of the bill of material once, the product first", () => {
     expect(city.times.map((entry) => entry.itemId)).toEqual(["city-bike", "frame", "tube", "wheel"]);
-    expect(cargo.times.map((entry) => entry.itemId)).toEqual(["cargo-bike", "frame", "tube", "cargo-box", "sheet", "wheel"]);
+    expect(cargo.times.map((entry) => entry.itemId)).toEqual([
+      "cargo-bike",
+      "frame",
+      "tube",
+      "cargo-box",
+      "sheet",
+      "wheel"
+    ]);
   });
 
   it("gives a bought part its delivery days and no work, and a made item its hours and no days", () => {

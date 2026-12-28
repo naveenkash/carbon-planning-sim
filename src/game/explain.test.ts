@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { busyShop } from "./busy-shop.ts";
 import { describe, expect, it } from "vitest";
+import { busyShop } from "./busy-shop.ts";
 import { addDays } from "./dates.ts";
 import { OVERTIME_FEE, RUSH_FEE, TRAINING_FEE } from "./economy.ts";
 import { explainMove, stationCapacity, whyOrdered } from "./explain.ts";
@@ -36,7 +36,9 @@ describe("explainMove", () => {
     const job = after.scenario.jobs.at(-1)!;
     expect(said.verb).toBe("Started");
     // The demand that made MRP suggest it is told with the move, so cause and effect sit together.
-    expect(said.because).toMatch(/You have .+ on the shelf and .+ being made, (so you are \d+ short|which leaves too few spare)|keeps enough on the shelf/);
+    expect(said.because).toMatch(
+      /You have .+ on the shelf and .+ being made, (so you are \d+ short|which leaves too few spare)|keeps enough on the shelf/
+    );
     expect(said.touched).toEqual([job.id]);
     expect(STATIONS as readonly string[]).toContain(said.where);
     expect(text(said, "Place in line")).toContain(`of ${after.scenario.jobs.length} job`);
@@ -151,7 +153,8 @@ describe("whyOrdered", () => {
             const demand = item.rows
               .slice(0, order.week + 1)
               .reduce((sum, row) => sum + row.orderDemand + row.dependentDemand + row.forecastDemand, 0);
-            if (demand > 0) expect(why).toMatch(/^By then .+\. What you have and what is on the way do not cover that\.$/);
+            if (demand > 0)
+              expect(why).toMatch(/^By then .+\. What you have and what is on the way do not cover that\.$/);
             else expect(why).toBe("It keeps enough on the shelf.");
           }
         }
@@ -187,11 +190,19 @@ describe("whyOrdered", () => {
       "By then customers ordered 12. You have 4 on the shelf and none being made, so you are 8 short."
     );
     const coming = [{ orderDemand: 0, forecastDemand: 0, dependentDemand: 20, openSupply: 6 }];
-    expect(whyOrdered({ itemId: "tube", rows: coming, plannedOrders: [{ week: -1, quantity: 4 }] }, { week: 0 }, { onHand: 0, made: false })).toBe(
+    expect(
+      whyOrdered(
+        { itemId: "tube", rows: coming, plannedOrders: [{ week: -1, quantity: 4 }] },
+        { week: 0 },
+        { onHand: 0, made: false }
+      )
+    ).toBe(
       "By then jobs still to start need 20 as parts. You have none on the shelf and 6 on the way, so you are 14 short; earlier tickets cover 4 of that."
     );
     // Nothing short by the sum: the order keeps the spare stock up.
-    expect(whyOrdered({ itemId: "tube", rows: coming }, { week: 0 }, { onHand: 30, made: false })).toContain("too few spare");
+    expect(whyOrdered({ itemId: "tube", rows: coming }, { week: 0 }, { onHand: 30, made: false })).toContain(
+      "too few spare"
+    );
   });
 
   it("counts demand only up to the week the order is needed", () => {
@@ -200,8 +211,12 @@ describe("whyOrdered", () => {
       { orderDemand: 3, forecastDemand: 0, dependentDemand: 4 },
       { orderDemand: 50, forecastDemand: 9, dependentDemand: 0 }
     ];
-    expect(whyOrdered({ rows }, { week: 1 })).toBe("By then customers ordered 5 and jobs need 4 as parts. What you have and what is on the way do not cover that.");
-    expect(whyOrdered({ rows }, { week: 0 })).toBe("By then customers ordered 2. What you have and what is on the way do not cover that.");
+    expect(whyOrdered({ rows }, { week: 1 })).toBe(
+      "By then customers ordered 5 and jobs need 4 as parts. What you have and what is on the way do not cover that."
+    );
+    expect(whyOrdered({ rows }, { week: 0 })).toBe(
+      "By then customers ordered 2. What you have and what is on the way do not cover that."
+    );
     expect(whyOrdered({ rows: [] }, { week: 3 })).toBe("It keeps enough on the shelf.");
   });
 });
@@ -227,7 +242,12 @@ describe("crew changes and capacity", () => {
   });
 
   it("shows the hours a step takes with two people against one, and says setup is not shared", () => {
-    const { said } = told(releaseAllDue(newGame(7)), { type: "assign", personId: "asha", day: "week", stationId: "bench" });
+    const { said } = told(releaseAllDue(newGame(7)), {
+      type: "assign",
+      personId: "asha",
+      day: "week",
+      stationId: "bench"
+    });
     expect(change(said, "Assemble 4 City Bikes")).toBe("14 hr → 7 hr with 2 people");
     expect(said.lesson).toContain("ends sooner");
     expect(said.lesson).toContain("Setup is not shared");
@@ -235,7 +255,12 @@ describe("crew changes and capacity", () => {
   });
 
   it("says there is nothing to share when no job needs the station a second person joins", () => {
-    const { said } = told(releaseAllDue(newGame(7)), { type: "assign", personId: "chen", day: "week", stationId: "welder" });
+    const { said } = told(releaseAllDue(newGame(7)), {
+      type: "assign",
+      personId: "chen",
+      day: "week",
+      stationId: "welder"
+    });
     expect(text(said, "Work to share")).toBe("No job needs the Welder then");
     expect(said.effects.some((effect) => effect.text.includes("with 2 people"))).toBe(false);
   });
@@ -263,7 +288,12 @@ describe("crew changes and capacity", () => {
   });
 
   it("shows the step getting longer again when the second person leaves", () => {
-    const two = applyMove(releaseAllDue(newGame(7)), { type: "assign", personId: "asha", day: "week", stationId: "bench" }).state;
+    const two = applyMove(releaseAllDue(newGame(7)), {
+      type: "assign",
+      personId: "asha",
+      day: "week",
+      stationId: "bench"
+    }).state;
     const { said } = told(two, { type: "assign", personId: "asha", day: "week", stationId: "saw" });
     expect(change(said, "Assemble 4 City Bikes")).toBe("7 hr → 14 hr with 1 person");
     expect(said.lesson).not.toContain("ends sooner");
@@ -276,7 +306,11 @@ describe("crew changes and capacity", () => {
   });
 
   it("gives every station its crew, its hours and no more booked work than it has hours", () => {
-    for (const state of [newGame(7), busy(), applyMove(busy(), { type: "assign", personId: "asha", day: "week", stationId: null }).state]) {
+    for (const state of [
+      newGame(7),
+      busy(),
+      applyMove(busy(), { type: "assign", personId: "asha", day: "week", stationId: null }).state
+    ]) {
       for (const row of stationCapacity(state)) {
         expect(row.crew).toHaveLength(6);
         expect(row.booked).toBeLessThanOrEqual(row.hours + 1e-6);
@@ -285,7 +319,13 @@ describe("crew changes and capacity", () => {
     }
     const home = stationCapacity(newGame(7));
     expect(home.map((row) => row.hours)).toEqual([40, 40, 40, 40]);
-    expect(home.find((row) => row.stationId === "saw")!.crew.slice(0, 5)).toEqual([["Asha"], ["Asha"], ["Asha"], ["Asha"], ["Asha"]]);
+    expect(home.find((row) => row.stationId === "saw")!.crew.slice(0, 5)).toEqual([
+      ["Asha"],
+      ["Asha"],
+      ["Asha"],
+      ["Asha"],
+      ["Asha"]
+    ]);
     expect(home.find((row) => row.stationId === "saw")!.crew[5]).toEqual([]);
   });
 
@@ -301,7 +341,10 @@ describe("crew changes and capacity", () => {
         for (const day of row.days) expect(day.booked).toBeLessThanOrEqual(day.hours + 1e-6);
       }
     }
-    const welder = (state: GameState) => stationCapacity(state).find((row) => row.stationId === "welder")!.days.map((day) => day.hours);
+    const welder = (state: GameState) =>
+      stationCapacity(state)
+        .find((row) => row.stationId === "welder")!
+        .days.map((day) => day.hours);
     expect(welder(busy())).toEqual([8, 8, 8, 8, 8, 0]);
     expect(welder(evening)).toEqual([14, 14, 14, 14, 14, 0]);
     expect(welder(saturday)).toEqual([8, 8, 8, 8, 8, 8]);
@@ -342,7 +385,9 @@ describe("training", () => {
   });
 
   it("after the training, moving the person to the new station is told as any crew move", () => {
-    const trained = releaseAllDue(advanceWeek(applyMove(releaseAllDue(newGame(7)), { type: "train", personId: "chen", stationId: "bench" }).state));
+    const trained = releaseAllDue(
+      advanceWeek(applyMove(releaseAllDue(newGame(7)), { type: "train", personId: "chen", stationId: "bench" }).state)
+    );
     const { said } = told(trained, { type: "assign", personId: "chen", day: "week", stationId: "bench" });
     expect(said.title).toBe("Chen works the Assembly Bench all week");
     expect(text(said, "Paint Booth")).toBe("Nobody there. It makes nothing this week");
@@ -353,7 +398,11 @@ describe("a crew move from a station that keeps someone", () => {
   it("does not say the station they left stands still, and does when it is left empty", () => {
     const start = busyShop(7);
     const two = applyMove(start, { type: "assign", personId: "bruno", day: "week", stationId: "saw" }).state;
-    const back = explainMove(two, applyMove(two, { type: "assign", personId: "bruno", day: "week", stationId: "welder" }).state, { type: "assign", personId: "bruno", day: "week", stationId: "welder" });
+    const back = explainMove(
+      two,
+      applyMove(two, { type: "assign", personId: "bruno", day: "week", stationId: "welder" }).state,
+      { type: "assign", personId: "bruno", day: "week", stationId: "welder" }
+    );
     expect(back.lesson).toContain("still has someone");
     expect(back.lesson).not.toContain("stands still");
     const gone = explainMove(start, two, { type: "assign", personId: "bruno", day: "week", stationId: "saw" });

@@ -3,8 +3,8 @@
 // the report and adds nothing to it. Every charge of the week belongs to one
 // beat, so the cash shown while the week plays ends at the report's own total.
 import { DAY_MS, dayLabel, dayToMs, HOUR_MS, msToDay } from "../game/dates.ts";
-import { count, duration } from "../game/words.ts";
 import type { WeekReport } from "../game/types.ts";
+import { count, duration } from "../game/words.ts";
 import { placeName, STATION_NAME, type StationId } from "../game/world.ts";
 import { playRange } from "./playback.ts";
 
@@ -39,7 +39,11 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
  * The beats of one week, in the order they happen.
  * @param nameOf - what to call an item.
  */
-export function weekStory(report: WeekReport, nameOf: (itemId: string) => string = (id) => id, midweek: Midweek[] = []): Beat[] {
+export function weekStory(
+  report: WeekReport,
+  nameOf: (itemId: string) => string = (id) => id,
+  midweek: Midweek[] = []
+): Beat[] {
   const { start, end } = playRange(report);
   const beats: Omit<Beat, "key">[] = [];
   const add = (beat: Partial<Beat> & { at: number; title: string }) =>
@@ -54,6 +58,8 @@ export function weekStory(report: WeekReport, nameOf: (itemId: string) => string
   };
 
   // The moves the player paid for, as the week opens.
+  // The loop takes charges out of `left`, so it walks a copy.
+  // oxlint-disable-next-line unicorn/no-useless-spread
   for (const charge of [...left]) {
     const shift = /^(Saturday|Evening) shift, (.+)$/.exec(charge.label);
     const rush = /^(.+) made ASAP$/.exec(charge.label);
@@ -118,7 +124,13 @@ export function weekStory(report: WeekReport, nameOf: (itemId: string) => string
       where: report.down.stationId
     });
     if (report.down.until < end) {
-      add({ at: report.down.until, tone: "good", title: `The ${name} is repaired`, detail: "Its queue starts to move.", where: report.down.stationId });
+      add({
+        at: report.down.until,
+        tone: "good",
+        title: `The ${name} is repaired`,
+        detail: "Its queue starts to move.",
+        where: report.down.stationId
+      });
     }
   }
 
@@ -259,7 +271,8 @@ export function weekStory(report: WeekReport, nameOf: (itemId: string) => string
   }
 
   for (const move of midweek) {
-    if (move.charge === undefined && move.title) add({ at: move.at, title: move.title, detail: "Your move, with the clock stopped.", where: move.where ?? null });
+    if (move.charge === undefined && move.title)
+      add({ at: move.at, title: move.title, detail: "Your move, with the clock stopped.", where: move.where ?? null });
   }
 
   return beats
@@ -295,7 +308,8 @@ export type StationNow = {
  * runs over a night is no further on in the morning than it was at closing time.
  */
 export function workedShare(windows: { start: number; end: number }[], start: number, end: number, t: number): number {
-  const worked = (until: number) => windows.reduce((sum, open) => sum + Math.max(0, Math.min(open.end, until) - Math.max(open.start, start)), 0);
+  const worked = (until: number) =>
+    windows.reduce((sum, open) => sum + Math.max(0, Math.min(open.end, until) - Math.max(open.start, start)), 0);
   const whole = worked(end);
   if (whole <= 0) return end > start ? Math.min(1, Math.max(0, (t - start) / (end - start))) : 0;
   return Math.min(1, Math.max(0, worked(t) / whole));
@@ -409,7 +423,8 @@ export function timeAxis(report: WeekReport): TimeAxis {
     toTime: (share) => {
       let left = Math.min(1, Math.max(0, share)) * total;
       for (const stretch of stretches) {
-        if (left <= stretch.width) return stretch.from + (stretch.width === 0 ? 0 : (left / stretch.width) * (stretch.to - stretch.from));
+        if (left <= stretch.width)
+          return stretch.from + (stretch.width === 0 ? 0 : (left / stretch.width) * (stretch.to - stretch.from));
         left -= stretch.width;
       }
       return end;

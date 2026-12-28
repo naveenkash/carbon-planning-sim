@@ -16,16 +16,9 @@ export const CUSTOMERS = [
 ] as const;
 
 /** The Friday of the week that starts `weeksAhead` weeks after `monday`. */
-const friday = (monday: string, weeksAhead: number) =>
-  addDays(monday, weeksAhead * 7 + 4);
+const friday = (monday: string, weeksAhead: number) => addDays(monday, weeksAhead * 7 + 4);
 
-function orderCard(
-  r: Rng,
-  monday: string,
-  number: number,
-  rush: boolean,
-  relaxed = false
-): [OrderCard, Rng] {
+function orderCard(r: Rng, monday: string, number: number, rush: boolean, relaxed = false): [OrderCard, Rng] {
   let roll: number;
   let customer: string;
   [roll, r] = next(r);
@@ -68,9 +61,7 @@ export type Draw = {
  * week on sometimes a piece of bad luck. Reads only the stream it is given,
  * so the same seed deals the same run.
  */
-export function draw(
-  state: Pick<GameState, "rng" | "week" | "scenario" | "nextOrderNumber">
-): Draw {
+export function draw(state: Pick<GameState, "rng" | "week" | "scenario" | "nextOrderNumber">): Draw {
   let r = state.rng;
   const monday = state.scenario.today;
   let number = state.nextOrderNumber;

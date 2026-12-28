@@ -62,16 +62,34 @@ describe("scoreOf", () => {
 describe("versusLine", () => {
   const cases: [keyof WeekScore, number, string, string][] = [
     ["cancelled", -1, "You kept 1 order the planner would have lost.", "You lost 1 order the planner would have kept."],
-    ["onTime", 2, "You shipped 2 more orders on time than the planner would have.", "The planner would have shipped 2 more orders on time."],
-    ["late", -1, "You shipped 1 fewer order late than the planner would have.", "The planner would have shipped 1 fewer order late."],
+    [
+      "onTime",
+      2,
+      "You shipped 2 more orders on time than the planner would have.",
+      "The planner would have shipped 2 more orders on time."
+    ],
+    [
+      "late",
+      -1,
+      "You shipped 1 fewer order late than the planner would have.",
+      "The planner would have shipped 1 fewer order late."
+    ],
     ["cash", 240, "You ended the week $240 ahead of the planner.", "The planner would have ended the week $240 ahead."],
-    ["madeJobs", 1, "You finished 1 more job than the planner would have.", "The planner would have finished 1 more job."]
+    [
+      "madeJobs",
+      1,
+      "You finished 1 more job than the planner would have.",
+      "The planner would have finished 1 more job."
+    ]
   ];
-  it.each(cases)("a better %s puts you ahead, and the same gap the other way puts you behind", (field, by, ahead, behind) => {
-    const better = { ...level, [field]: level[field] + by };
-    expect(versusLine(better, level)).toEqual({ verdict: "ahead", text: ahead });
-    expect(versusLine(level, better)).toEqual({ verdict: "behind", text: behind });
-  });
+  it.each(cases)(
+    "a better %s puts you ahead, and the same gap the other way puts you behind",
+    (field, by, ahead, behind) => {
+      const better = { ...level, [field]: level[field] + by };
+      expect(versusLine(better, level)).toEqual({ verdict: "ahead", text: ahead });
+      expect(versusLine(level, better)).toEqual({ verdict: "behind", text: behind });
+    }
+  );
 
   it("is level when nothing differs, and when cash differs by less than a dollar", () => {
     expect(versusLine(level, level)).toEqual({ verdict: "level", text: "You and the planner ended the week level." });
@@ -88,7 +106,10 @@ describe("versusLine", () => {
 
   it("always says one sentence", () => {
     for (const [field, by] of cases) {
-      for (const pair of [[{ ...level, [field]: level[field] + by }, level], [level, { ...level, [field]: level[field] + by }]] as [WeekScore, WeekScore][]) {
+      for (const pair of [
+        [{ ...level, [field]: level[field] + by }, level],
+        [level, { ...level, [field]: level[field] + by }]
+      ] as [WeekScore, WeekScore][]) {
         const { text } = versusLine(...pair);
         expect(text.endsWith(".")).toBe(true);
         expect(text.slice(0, -1)).not.toMatch(/[.!?]/);

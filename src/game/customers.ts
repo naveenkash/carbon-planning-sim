@@ -12,8 +12,16 @@ export type CustomerCard = { name: string; temper: Temper; about: string; hue: n
 type Known = (typeof CUSTOMERS)[number];
 
 const CARDS: Record<Known, { temper: Temper; about: string; hue: number }> = {
-  "Pedal & Co": { temper: "steady", about: "A bike shop on a busy street. Sells what you send the same week.", hue: 12 },
-  "Northside Couriers": { temper: "strict", about: "Riders who carry parcels all day. A late bike is a round nobody rides.", hue: 205 },
+  "Pedal & Co": {
+    temper: "steady",
+    about: "A bike shop on a busy street. Sells what you send the same week.",
+    hue: 12
+  },
+  "Northside Couriers": {
+    temper: "strict",
+    about: "Riders who carry parcels all day. A late bike is a round nobody rides.",
+    hue: 205
+  },
   "Greenway Rentals": { temper: "easygoing", about: "Rents bikes to visitors. Forgives a day, not a week.", hue: 140 },
   "Loop Delivery": { temper: "strict", about: "Runs cargo bikes on a timetable. Plans to the day.", hue: 265 },
   "Harbor Cycles": { temper: "easygoing", about: "A small shop by the water. Happy to wait a little.", hue: 185 },
@@ -43,7 +51,13 @@ const initialsOf = (name: string) =>
 export function customerCard(name: string): CustomerCard {
   const known = (CARDS as Record<string, (typeof CARDS)[Known] | undefined>)[name];
   if (known) return { name, ...known, initials: initialsOf(name) };
-  return { name, temper: "steady", about: "A new customer. Nobody knows them yet.", hue: hash(name) % 360, initials: initialsOf(name) };
+  return {
+    name,
+    temper: "steady",
+    about: "A new customer. Nobody knows them yet.",
+    hue: hash(name) % 360,
+    initials: initialsOf(name)
+  };
 }
 
 export const MOOD_START = 3;
@@ -76,23 +90,44 @@ const LINES: Record<Temper, Record<CustomerEvent, ((d: Said) => string)[]>> = {
       (d) => `Hi! Could we have ${d.what} ${d.by}? Thank you!`,
       (d) => `We could use ${d.what} ${d.by}. No hurry before then.`
     ],
-    shipped: [(d) => `${d.They} arrived. Thank you, just what we needed!`, () => "Right on time. You are a pleasure to work with."],
-    late: [(d) => `${d.They} came ${d.late}. It happens. Thanks for getting there.`, (d) => `${d.Late}, but we managed.`],
-    cancelled: [() => "We waited as long as we could. We had to buy somewhere else.", () => "Sorry, we could not wait any longer."],
+    shipped: [
+      (d) => `${d.They} arrived. Thank you, just what we needed!`,
+      () => "Right on time. You are a pleasure to work with."
+    ],
+    late: [
+      (d) => `${d.They} came ${d.late}. It happens. Thanks for getting there.`,
+      (d) => `${d.Late}, but we managed.`
+    ],
+    cancelled: [
+      () => "We waited as long as we could. We had to buy somewhere else.",
+      () => "Sorry, we could not wait any longer."
+    ],
     declined: [() => "No problem. Maybe next time!", () => "That is fine. We will ask again another week."]
   },
   steady: {
-    order: [(d) => `We would like ${d.what}, please. We need ${d.them} ${d.by}.`, (d) => `An order for you: ${d.what}, ${d.by}.`],
+    order: [
+      (d) => `We would like ${d.what}, please. We need ${d.them} ${d.by}.`,
+      (d) => `An order for you: ${d.what}, ${d.by}.`
+    ],
     shipped: [(d) => `${d.They} arrived on time. Thank you.`, () => "Delivered as promised. Good work."],
-    late: [(d) => `${d.They} came ${d.late}. Please keep the date next time.`, (d) => `That was ${d.late}. We paid less for it.`],
-    cancelled: [() => "This took too long. We have cancelled the order.", () => "We cannot wait more than two weeks. The order is cancelled."],
+    late: [
+      (d) => `${d.They} came ${d.late}. Please keep the date next time.`,
+      (d) => `That was ${d.late}. We paid less for it.`
+    ],
+    cancelled: [
+      () => "This took too long. We have cancelled the order.",
+      () => "We cannot wait more than two weeks. The order is cancelled."
+    ],
     declined: [() => "A pity. We will try you again.", () => "Understood. We had hoped you could take it."]
   },
   strict: {
     order: [(d) => `We need ${d.what} ${d.by}. Not a day later.`, (d) => `${d.What}, ${d.by}. We count on it.`],
     shipped: [(d) => `${d.They} arrived on the day. That is what we pay for.`, () => "On time. Good."],
     late: [(d) => `${d.They} came ${d.late}. Our plan slipped with it.`, (d) => `${d.Late}. A date is a promise.`],
-    cancelled: [() => "You missed the date by two weeks. We have cancelled.", () => "We cannot run on promises. The order is cancelled."],
+    cancelled: [
+      () => "You missed the date by two weeks. We have cancelled.",
+      () => "We cannot run on promises. The order is cancelled."
+    ],
     declined: [() => "Then we will ask someone who can.", () => "We will remember that you said no."]
   }
 };
@@ -115,7 +150,8 @@ export function says(name: string, event: CustomerEvent, detail: Detail): string
         : detail.quantity !== undefined
           ? `${detail.quantity} ${one ? "bike" : "bikes"}`
           : "some bikes";
-  const late = detail.lateDays === undefined ? "late" : `${detail.lateDays} ${detail.lateDays === 1 ? "day" : "days"} late`;
+  const late =
+    detail.lateDays === undefined ? "late" : `${detail.lateDays} ${detail.lateDays === 1 ? "day" : "days"} late`;
   const said: Said = {
     what,
     What: capital(what),

@@ -45,20 +45,44 @@ export function versusLine(you: WeekScore, ghost: WeekScore): { verdict: "ahead"
   if (lost < 0) return { verdict: "behind", text: `You lost ${orders(-lost)} the planner would have kept.` };
 
   const onTime = you.onTime - ghost.onTime;
-  if (onTime > 0) return { verdict: "ahead", text: `You shipped ${onTime} more ${onTime === 1 ? "order" : "orders"} on time than the planner would have.` };
-  if (onTime < 0) return { verdict: "behind", text: `The planner would have shipped ${-onTime} more ${onTime === -1 ? "order" : "orders"} on time.` };
+  if (onTime > 0)
+    return {
+      verdict: "ahead",
+      text: `You shipped ${onTime} more ${onTime === 1 ? "order" : "orders"} on time than the planner would have.`
+    };
+  if (onTime < 0)
+    return {
+      verdict: "behind",
+      text: `The planner would have shipped ${-onTime} more ${onTime === -1 ? "order" : "orders"} on time.`
+    };
 
   const late = ghost.late - you.late;
-  if (late > 0) return { verdict: "ahead", text: `You shipped ${late} fewer ${late === 1 ? "order" : "orders"} late than the planner would have.` };
-  if (late < 0) return { verdict: "behind", text: `The planner would have shipped ${-late} fewer ${late === -1 ? "order" : "orders"} late.` };
+  if (late > 0)
+    return {
+      verdict: "ahead",
+      text: `You shipped ${late} fewer ${late === 1 ? "order" : "orders"} late than the planner would have.`
+    };
+  if (late < 0)
+    return {
+      verdict: "behind",
+      text: `The planner would have shipped ${-late} fewer ${late === -1 ? "order" : "orders"} late.`
+    };
 
   const cash = Math.round(you.cash) - Math.round(ghost.cash);
   if (cash > 0) return { verdict: "ahead", text: `You ended the week ${dollars(cash)} ahead of the planner.` };
   if (cash < 0) return { verdict: "behind", text: `The planner would have ended the week ${dollars(cash)} ahead.` };
 
   const made = you.madeJobs - ghost.madeJobs;
-  if (made > 0) return { verdict: "ahead", text: `You finished ${made} more ${made === 1 ? "job" : "jobs"} than the planner would have.` };
-  if (made < 0) return { verdict: "behind", text: `The planner would have finished ${-made} more ${made === -1 ? "job" : "jobs"}.` };
+  if (made > 0)
+    return {
+      verdict: "ahead",
+      text: `You finished ${made} more ${made === 1 ? "job" : "jobs"} than the planner would have.`
+    };
+  if (made < 0)
+    return {
+      verdict: "behind",
+      text: `The planner would have finished ${-made} more ${made === -1 ? "job" : "jobs"}.`
+    };
 
   return { verdict: "level", text: "You and the planner ended the week level." };
 }

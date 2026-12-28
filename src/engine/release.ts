@@ -22,10 +22,7 @@ const nextId = (prefix: string, taken: { id: string }[]): string => {
  */
 export function releasePlannedOrder(
   scenario: Scenario,
-  order: Pick<
-    PlannedOrderView,
-    "itemId" | "type" | "quantity" | "scrapQuantity" | "dueDate"
-  >
+  order: Pick<PlannedOrderView, "itemId" | "type" | "quantity" | "scrapQuantity" | "dueDate">
 ): Scenario {
   if (order.type === "Buy") {
     return {

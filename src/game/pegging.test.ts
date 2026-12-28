@@ -46,7 +46,9 @@ describe("ticketsFor", () => {
       ...base,
       scenario: {
         ...base.scenario,
-        items: base.scenario.items.map((item) => (item.id === order.itemId ? { ...item, onHand: order.quantity - 1 } : item))
+        items: base.scenario.items.map((item) =>
+          item.id === order.itemId ? { ...item, onHand: order.quantity - 1 } : item
+        )
       }
     };
     const ticket = tickets(state).find((entry) => entry.itemId === order.itemId)!;

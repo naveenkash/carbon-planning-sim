@@ -8,11 +8,7 @@ export type ReorderingPolicy =
   | "Demand-Based Reorder"
   | "Fixed Reorder Quantity"
   | "Maximum Quantity";
-export type DeadlineType =
-  | "No Deadline"
-  | "ASAP"
-  | "Soft Deadline"
-  | "Hard Deadline";
+export type DeadlineType = "No Deadline" | "ASAP" | "Soft Deadline" | "Hard Deadline";
 export type OperationOrder = "After Previous" | "With Previous";
 export type TimeUnit =
   | "Hours/Piece"
@@ -213,12 +209,7 @@ export type PlanResult = {
   cycleItemIds: string[];
 };
 
-export type JobOrderRule =
-  | "deadlineType"
-  | "dueDate"
-  | "priority"
-  | "createdAt"
-  | "id";
+export type JobOrderRule = "deadlineType" | "dueDate" | "priority" | "createdAt" | "id";
 
 /** Epoch milliseconds. */
 export type CalendarWindow = { start: number; end: number };
@@ -269,28 +260,14 @@ export type LocalDay = {
 
 export declare const MANUAL_POLICY: ScenarioPolicy;
 export declare function scenarioItem(
-  item: Pick<ScenarioItem, "id"> &
-    Partial<Omit<ScenarioItem, "policy">> & { policy?: Partial<ScenarioPolicy> }
+  item: Pick<ScenarioItem, "id"> & Partial<Omit<ScenarioItem, "policy">> & { policy?: Partial<ScenarioPolicy> }
 ): ScenarioItem;
-export declare function emptyScenario(
-  today: string,
-  scenario?: Partial<Scenario>
-): Scenario;
+export declare function emptyScenario(today: string, scenario?: Partial<Scenario>): Scenario;
 export declare function planScenario(scenario: Scenario): PlanResult;
 export declare function scheduleScenario(scenario: Scenario): ScheduleResult;
 export declare function releasePlannedOrder(
   scenario: Scenario,
-  order: Pick<
-    PlannedOrderView,
-    "itemId" | "type" | "quantity" | "scrapQuantity" | "dueDate"
-  >
+  order: Pick<PlannedOrderView, "itemId" | "type" | "quantity" | "scrapQuantity" | "dueDate">
 ): Scenario;
-export declare function plantTime(
-  ms: number,
-  timeZone: string
-): { day: string; time: string };
-export declare function plantDays(
-  from: number,
-  to: number,
-  timeZone: string
-): LocalDay[];
+export declare function plantTime(ms: number, timeZone: string): { day: string; time: string };
+export declare function plantDays(from: number, to: number, timeZone: string): LocalDay[];

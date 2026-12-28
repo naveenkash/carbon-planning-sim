@@ -1,10 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import {
-  emptyScenario,
-  type Scenario,
-  type ScenarioRoutingStep,
-  scenarioItem
-} from "@engine";
+import { emptyScenario, type Scenario, type ScenarioRoutingStep, scenarioItem } from "@engine";
 
 /** A run starts on this Monday. */
 export const START_DAY = "2027-01-04";
@@ -31,7 +26,8 @@ export const secondOf = (id: StationId): Place => `${id}-2`;
 export const isSecond = (place: string): boolean => place.endsWith("-2");
 /** The station a place belongs to: its process, and the training it needs. */
 export const baseOf = (place: string): StationId => (isSecond(place) ? place.slice(0, -2) : place) as StationId;
-export const placeName = (place: string): string => `${STATION_NAME[baseOf(place)] ?? place}${isSecond(place) ? " 2" : ""}`;
+export const placeName = (place: string): string =>
+  `${STATION_NAME[baseOf(place)] ?? place}${isSecond(place) ? " 2" : ""}`;
 
 /** What one unit is worth: what we pay for a bought item, or what it sells for. */
 export const UNIT_VALUE: Record<string, number> = {
@@ -55,7 +51,10 @@ export const CREW = [
   { id: "dara", name: "Dara", home: "bench", abilities: ["bench", "paint"] }
 ] as const satisfies readonly { id: string; name: string; home: StationId; abilities: readonly StationId[] }[];
 export type PersonId = (typeof CREW)[number]["id"];
-export const PERSON_NAME = Object.fromEntries(CREW.map((person) => [person.id, person.name])) as Record<PersonId, string>;
+export const PERSON_NAME = Object.fromEntries(CREW.map((person) => [person.id, person.name])) as Record<
+  PersonId,
+  string
+>;
 
 /** A person's week: Monday to Saturday, so a Saturday shift has someone to work it. */
 const CREW_WEEK = [1, 2, 3, 4, 5, 6].map((dayOfWeek) => ({ dayOfWeek, startTime: "08:00", endTime: "16:00" }));
@@ -81,7 +80,9 @@ const perPiece = (
 ): ScenarioRoutingStep => ({
   // At the saw and in the paint booth the machine sets the pace, so a helper does not shorten the step:
   // Carbon takes the longer of labor and machine time. Welding and assembly are hand work, which two people share.
-  ...(MACHINE_PACED.includes(processId) ? { machineTime: hours, machineUnit: "Hours/Piece" as const } : { machineTime: 0, machineUnit: "Total Hours" as const }),
+  ...(MACHINE_PACED.includes(processId)
+    ? { machineTime: hours, machineUnit: "Hours/Piece" as const }
+    : { machineTime: 0, machineUnit: "Total Hours" as const }),
   id,
   name,
   processId,

@@ -15,18 +15,12 @@ export type JobOrderRow = {
 };
 
 /** The column that put one job ahead of another. */
-export type JobOrderRule =
-  | "deadlineType"
-  | "dueDate"
-  | "priority"
-  | "createdAt"
-  | "id";
+export type JobOrderRule = "deadlineType" | "dueDate" | "priority" | "createdAt" | "id";
 
 const deadlineRank = (deadlineType: string | null | undefined): number =>
   DEADLINE_PRIORITY[deadlineType ?? "No Deadline"] ?? 3;
 
-const asMs = (value: Date | string | null | undefined): number | null =>
-  value == null ? null : toInstantMs(value);
+const asMs = (value: Date | string | null | undefined): number | null => (value == null ? null : toInstantMs(value));
 
 /**
  * Orders two jobs for a location run, and names the column that decided it.
@@ -36,10 +30,7 @@ const asMs = (value: Date | string | null | undefined): number | null =>
  *
  * @returns `order` below zero when `a` runs first; `rule` null for one job.
  */
-export function jobOrder(
-  a: JobOrderRow,
-  b: JobOrderRow
-): { order: number; rule: JobOrderRule | null } {
+export function jobOrder(a: JobOrderRow, b: JobOrderRow): { order: number; rule: JobOrderRule | null } {
   const dr = deadlineRank(a.deadlineType) - deadlineRank(b.deadlineType);
   if (dr !== 0) return { order: dr, rule: "deadlineType" };
   const ad = asMs(a.dueDate);
@@ -62,9 +53,6 @@ export function jobOrder(
 }
 
 /** `jobOrder` as an `Array.prototype.sort` comparator. */
-export function compareJobsForScheduling(
-  a: JobOrderRow,
-  b: JobOrderRow
-): number {
+export function compareJobsForScheduling(a: JobOrderRow, b: JobOrderRow): number {
   return jobOrder(a, b).order;
 }

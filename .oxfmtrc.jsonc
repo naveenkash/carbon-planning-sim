@@ -1,0 +1,17 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  // Carbon's own settings, with a wider line: the game's JSX reads better at 120.
+  "printWidth": 120,
+  "trailingComma": "none",
+  "sortPackageJson": false,
+  // Import order: node: first, then packages, then the engine and Carbon, then relative paths.
+  "sortImports": {
+    "newlinesBetween": false,
+    "partitionByNewline": true,
+    "partitionByComment": true,
+    "customGroups": [{ "groupName": "protocol", "elementNamePattern": ["node:*", "node:*/**"] }],
+    "groups": ["protocol", ["builtin", "external"], ["internal", "subpath"], ["parent", "sibling", "index"], "unknown"]
+  },
+  // Only the game's own code. Carbon formats its own files; models, builds and lockfiles are left alone.
+  "ignorePatterns": ["external/**", "dist/**", "public/**", "node_modules/**", "pnpm-lock.yaml", "art/**", "**/*.md"]
+}

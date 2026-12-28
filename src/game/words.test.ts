@@ -34,6 +34,13 @@ describe("how amounts are written", () => {
   });
 
   it("says how much time is left until a due day, and how late after it", () => {
-    expect([0, 1, 2, 18, -1, -3].map(daysAway)).toEqual(["due today", "1 day left", "2 days left", "18 days left", "1 day late", "3 days late"]);
+    expect([0, 1, 2, 18, -1, -3].map(daysAway)).toEqual([
+      "due today",
+      "1 day left",
+      "2 days left",
+      "18 days left",
+      "1 day late",
+      "3 days late"
+    ]);
   });
 });

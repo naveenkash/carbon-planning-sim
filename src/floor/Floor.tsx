@@ -2,10 +2,10 @@
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { HOUR_MS } from "../game/dates.ts";
 import type { WeekReport } from "../game/types.ts";
+import { sound } from "../sound/sound.ts";
 import type { BayStock } from "./bays.ts";
 import { type Frame, frameAt, lineUp, playRange, type StationState } from "./playback.ts";
-import { sound } from "../ui/sound.ts";
-import { FloorScene, type Held, type Under } from "./Scene.ts";
+import { FloorScene, type Held, type Under } from "./scene/FloorScene.ts";
 
 export type { Held, Under };
 /** What the player can do with their hands on the floor, between weeks. */
@@ -92,7 +92,27 @@ type Props = {
 
 /** The 3D workshop. It draws whatever `frameAt` says the floor looks like. */
 export const Floor = forwardRef<FloorHandle, Props>(function Floor(
-  { report, still, restDown, queued, stock, hotBay, onBay, onBayClick, crew, cast, second, hands, nameOf, speed, paused, slowAt, onTime, onDone, children },
+  {
+    report,
+    still,
+    restDown,
+    queued,
+    stock,
+    hotBay,
+    onBay,
+    onBayClick,
+    crew,
+    cast,
+    second,
+    hands,
+    nameOf,
+    speed,
+    paused,
+    slowAt,
+    onTime,
+    onDone,
+    children
+  },
   ref
 ) {
   const host = useRef<HTMLDivElement>(null);
@@ -133,7 +153,24 @@ export const Floor = forwardRef<FloorHandle, Props>(function Floor(
   const before = useRef<readonly unknown[]>(shown);
   if (shown.some((value, index) => value !== before.current[index])) live.current.awake = performance.now() + SETTLE_MS;
   before.current = shown;
-  Object.assign(live.current, { still, restDown, queued, stock, hotBay, onBay, onBayClick, crew, cast, nameOf, speed, paused, slowAt, onTime, onDone, hands });
+  Object.assign(live.current, {
+    still,
+    restDown,
+    queued,
+    stock,
+    hotBay,
+    onBay,
+    onBayClick,
+    crew,
+    cast,
+    nameOf,
+    speed,
+    paused,
+    slowAt,
+    onTime,
+    onDone,
+    hands
+  });
   if (scene.current) scene.current.hands = hands !== null && report === null;
   if (scene.current) scene.current.cast = cast;
   const wake = () => {
@@ -203,7 +240,8 @@ export const Floor = forwardRef<FloorHandle, Props>(function Floor(
         if (import.meta.env.DEV) (window as unknown as { __floor?: FloorScene }).__floor = opened;
         if (import.meta.env.DEV) (window as unknown as { __clock?: unknown }).__clock = live.current;
         // The library itself, for the console's checks of what stands inside what.
-        if (import.meta.env.DEV) void import("three").then((three) => ((window as unknown as { __three?: unknown }).__three = three));
+        if (import.meta.env.DEV)
+          void import("three").then((three) => ((window as unknown as { __three?: unknown }).__three = three));
         opened.onBay = (itemId) => live.current.onBay(itemId);
         opened.onBayClick = (itemId) => live.current.onBayClick(itemId);
         opened.hands = live.current.hands !== null && live.current.report === null;
@@ -214,12 +252,12 @@ export const Floor = forwardRef<FloorHandle, Props>(function Floor(
         opened.onPick = (under) => live.current.hands?.pick(under);
         setReady(true);
         wake();
-        let before = performance.now();
+        let last = performance.now();
         const tick = (time: number) => {
           handle = requestAnimationFrame(tick);
           // A tab that was in the background must not leap forward when it returns.
-          const dt = Math.min(0.05, (time - before) / 1000);
-          before = time;
+          const dt = Math.min(0.05, (time - last) / 1000);
+          last = time;
           const now = live.current;
           // Nothing on a still floor changes, so it is not drawn again until something does.
           const playing = now.report !== null && now.range !== null && !now.done && !now.paused;
@@ -250,14 +288,16 @@ export const Floor = forwardRef<FloorHandle, Props>(function Floor(
             frame = atRest(now.still, opened, now.restDown, now.queued, now.crew);
           }
           // The floor is heard as it is seen: each running machine, and a hum that grows as more of them run.
-          const runs = (id: string) => (frame.stations[id] === "running" || frame.stations[`${id}-2`] === "running" ? 1 : 0);
+          const runs = (id: string) =>
+            frame.stations[id] === "running" || frame.stations[`${id}-2`] === "running" ? 1 : 0;
           const heard = playing ? 1 : 0;
           sound.setFloor({
             saw: runs("saw") * heard,
             welder: runs("welder") * heard,
             paint: runs("paint") * heard,
             bench: runs("bench") * heard,
-            busy: heard * (0.25 + 0.75 * (Object.values(frame.stations).filter((state) => state === "running").length / 4)),
+            busy:
+              heard * (0.25 + 0.75 * (Object.values(frame.stations).filter((state) => state === "running").length / 4)),
             night: frame.night
           });
           opened.setStock(now.stock);
@@ -316,9 +356,7 @@ function atRest(
   const crew = Object.fromEntries(Object.entries(who).map(([id, names]) => [id, names.length]));
   const stations: Record<string, StationState> = {};
   for (const id of Object.keys(scene.layout.stations)) stations[id] = id === down ? "down" : "idle";
-  let actors = still
-    ? frameAt(still, scene.layout, still.end).actors.filter((actor) => actor.prop !== "truck")
-    : [];
+  let actors = still ? frameAt(still, scene.layout, still.end).actors.filter((actor) => actor.prop !== "truck") : [];
   if (queued) {
     // While the week is planned, the floor shows the plan: every job at the station it starts on.
     const left = new Map(actors.map((actor) => [actor.key, actor]));
@@ -331,7 +369,17 @@ function atRest(
       if (!spot) return [];
       const prop = scene.layout.props.includes(job.itemId) ? job.itemId : "frame";
       // New jobs, and carts that were done at another station, stand behind what last week left here, in the order the station takes them.
-      return [{ key, prop, x: spot.in[0], y: spot.in[1], alpha: 1, queue: job.stationId, rank: Number.MAX_SAFE_INTEGER - 1000 + index }];
+      return [
+        {
+          key,
+          prop,
+          x: spot.in[0],
+          y: spot.in[1],
+          alpha: 1,
+          queue: job.stationId,
+          rank: Number.MAX_SAFE_INTEGER - 1000 + index
+        }
+      ];
     });
     lineUp(actors);
   }
