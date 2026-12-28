@@ -7,11 +7,16 @@ your plan did.
 
 ![A week playing: the shop floor, the list of what is happening, and the week's schedule](docs/week.jpg)
 
-The game holds no planning rules of its own. The suggestions for what to make
-and buy (MRP) and the shop-floor schedule come from
+The planning and scheduling are not the game's own. The tickets for what to
+make and buy (MRP) and the shop-floor schedule come from
 [Carbon](https://github.com/crbnos/carbon)'s real planning engine. Carbon is a
 git submodule in `external/carbon`, and the game runs its planner and scheduler
 from source, in the browser. What you learn here is how the real app behaves.
+
+What the game adds is the part a planner does by hand: deciding which tickets
+to act on, when, and who works where. You can make those decisions yourself,
+or ask the built-in planner or an AI agent to suggest them; every suggestion
+is still checked with Carbon's planner and scheduler.
 
 ## Play
 
