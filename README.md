@@ -58,8 +58,8 @@ the same customers, orders and luck.
      with Carbon's planner and scheduler, and shows each thing it checks as
      it works. Its plan is listed on the Planner page with a reason for every
      change; nothing changes until you press Apply plan, and each change can
-     be undone. It needs a Claude API key on the server: copy `.env.example`
-     to `.env.local` and fill it in.
+     be undone. If the agent cannot be reached, "Plan by the rules" plans the
+     week with the game's own planner. See [The planning agent](#the-planning-agent).
 
    Every change is explained in the card at the bottom: what it did to the
    queue, the due days and your costs. Undo and Redo step through the week's
@@ -74,6 +74,50 @@ the same customers, orders and luck.
 
 After eight weeks the game scores your cash and goodwill beside what Carbon's
 planner would have earned by following every ticket.
+
+## The planning agent
+
+The agent is optional: without it the game plays the same, and the Planner page
+plans by the game's own rules.
+
+To turn it on, copy `.env.example` to `.env.local` and put a Claude API key in
+`ANTHROPIC_API_KEY`. The key is read by the server only and never reaches a
+browser. `pnpm dev` then answers `/api/plan` itself; on Vercel the same code
+runs as a function, with the key set in the project's settings.
+
+A planned week takes about a minute and a half and costs about $0.40 with the
+default model, so the server limits what a visitor can ask for. Each is a
+setting in `.env.example`:
+
+| Limit | Default |
+| --- | --- |
+| Plans one visitor may ask for | 8 an hour, 24 a day |
+| Plans all visitors together may ask for | 200 a day |
+| Plans being made at once | 4 |
+| What one plan may use | 400,000 tokens read, 50,000 written, 4 minutes |
+
+The server also refuses requests from other websites and anything larger than
+a real run, and `AGENT_OFF=1` switches the agent off. These counts are kept in
+memory, so on a host that runs several copies they slow abuse but do not cap
+it. Set a spending limit on the key's workspace in the Claude Console, and a
+rate limit on `/api/plan` in the host's firewall.
+
+## The gym
+
+The gym plays whole runs with no screen, to compare planners and to tune the
+game's own. It can draw workshops with other bills of material, hours and
+shelves, so a planner is not judged on one shop alone.
+
+```bash
+pnpm gym:eval routine --runs 200   # score a planner: book, routine or search
+pnpm gym:tune                      # find the rules planner's numbers again
+pnpm gym play new --seed 7         # play a run a week at a time from the command line
+pnpm gym agent 0 3                 # play seed 3 of the usual shop with the agent
+```
+
+The last one needs `pnpm dev` running with a key, and spends about $3 of API
+credit a run. It asks `http://localhost:5173/api/plan`; give another address
+as a last argument if the dev server is on another port.
 
 ## Controls
 
@@ -94,13 +138,15 @@ back to week 1 of the same shop; "New run" opens a new one.
 | --- | --- |
 | `external/carbon/` | Carbon, as a git submodule pinned to one commit. Never edited here. |
 | `src/engine/` | The simulator: it turns a small shop into the inputs Carbon's MRP and scheduler take, and runs them in a browser. `api.d.ts` is the part the game uses. |
-| `src/game/` | The game's rules: moves, the week step, money. Pure and tested. |
+| `src/game/` | The game's rules: moves, the week step, money, and the game's own planner. Pure and tested. |
+| `src/agent/` | The planning agent: what Claude is told, its tools, the loop, and the stream that carries its work to the screen. |
+| `server/` | The agent's endpoint: who may ask, what a plan may cost, and the call to Claude. |
 | `src/floor/` | `playback.ts` says what the floor shows at any instant of a week and `story.ts` tells the week as events. `scene/` draws it with three.js, one file per thing on the floor. |
 | `src/ui/` | The React screen: `App.tsx`, the screen's state in `screen/`, and one folder per part of the screen. |
 | `src/sound/` | The game's sounds, made in the browser. |
 | `art/` | The models, built in Blender by script. `factory.py` builds the workshop from the `workshop/` package, `environment.py` the land round it from `surroundings/`: one module per kind of thing. |
 | `public/models/` | The models, compressed, and `layout.json`. Committed, so a build needs no Blender. |
-| `scripts/` | `typecheck-engine.mjs`, `compress-models.mjs`, `balance.ts` and its runner. `gym/` trains and scores the planner. |
+| `scripts/` | `typecheck-engine.mjs`, `compress-models.mjs`, `balance.ts` and its runner. `gym/` scores and tunes planners, and `build-api.mjs` bundles the agent's endpoint for Vercel. |
 
 ## Commands
 
@@ -112,9 +158,7 @@ pnpm format        # oxfmt, also sorts imports
 pnpm check         # format, lint, both typechecks and the tests: what CI runs
 pnpm build
 pnpm balance 500   # play 500 seeded runs with fixed strategies
-pnpm gym:eval routine --runs 200   # score a planner on 200 randomized workshops (also: book, search:3:2)
-pnpm gym:tune --method grid        # find the planner's numbers again
-pnpm gym play new --seed 7         # play a run a week at a time from the command line
+pnpm gym:eval routine --runs 200   # score a planner on 200 randomized workshops; see The gym
 pnpm typecheck:engine   # src/engine against Carbon's source
 pnpm update-carbon      # move external/carbon to Carbon's newest main
 blender -b -P art/factory.py       # rebuild the workshop's models in art/out

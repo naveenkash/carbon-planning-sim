@@ -10,7 +10,7 @@ import { playMoves, reset } from "../../src/game/env.ts";
 import { advanceWeek, releaseAllDue } from "../../src/game/game.ts";
 import type { GameState, Move } from "../../src/game/types.ts";
 
-const [, , , spread = "0", seeds = "1", endpoint = "http://localhost:4222/api/plan"] = process.argv;
+const [, , , spread = "0", seeds = "1", endpoint = "http://localhost:5173/api/plan"] = process.argv;
 
 /** One Monday planned by the agent: its moves, or null when it had no plan. */
 async function ask(state: GameState): Promise<{ moves: Move[]; steps: number } | null> {
