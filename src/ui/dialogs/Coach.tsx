@@ -7,8 +7,8 @@ export type CoachStep = {
   /** Which screen the step belongs to; it shows only there. */
   when: "plan" | "play" | "debrief";
   title: string;
-  /** What to do, in plain words. */
-  body: string;
+  /** What to do, in plain words. A step about the tickets is given how many are still marked “Do it now”. */
+  body: string | ((ticketsLeft: number) => string);
   /** Why it matters: the idea the step teaches. */
   why: string;
   /** A step the player does on the screen has no button; it ends when the game sees it done. */
@@ -84,7 +84,10 @@ export const COACH: CoachStep[] = [
     id: "run",
     when: "plan",
     title: "Run the week",
-    body: "Do the other tickets marked “Do it now” if you like, then press Run the week.",
+    body: (ticketsLeft) =>
+      ticketsLeft === 0
+        ? "Nothing else needs doing this week. Press Run the week."
+        : `${ticketsLeft === 1 ? "1 more ticket is" : `${ticketsLeft} more tickets are`} marked “Do it now”. Do ${ticketsLeft === 1 ? "it" : "them"} if you like, then press Run the week.`,
     why: "Carbon’s scheduler now places every job step on its station, hour by hour. A week that has run cannot be undone.",
     task: true
   },
@@ -108,6 +111,8 @@ export const COACH: CoachStep[] = [
 
 type Props = {
   at: number;
+  /** Tickets still marked “Do it now”. */
+  ticketsLeft: number;
   /** The step's task has been done and the next step is about to show. */
   done: boolean;
   onNext: () => void;
@@ -115,7 +120,7 @@ type Props = {
   onClose: () => void;
 };
 
-export function Coach({ at, done, onNext, onBack, onClose }: Props) {
+export function Coach({ at, ticketsLeft, done, onNext, onBack, onClose }: Props) {
   const step = COACH[at]!;
   const last = at === COACH.length - 1;
   return (
@@ -133,7 +138,7 @@ export function Coach({ at, done, onNext, onBack, onClose }: Props) {
       <h2 key={step.id}>{step.title}</h2>
       <p key={`do-${step.id}`} className="do">
         {step.task && <b>{done ? "Done" : "Your turn"}</b>}
-        {step.body}
+        {typeof step.body === "string" ? step.body : step.body(ticketsLeft)}
       </p>
       <p key={`why-${step.id}`} className="because">
         <b>Why</b>

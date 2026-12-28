@@ -26,6 +26,7 @@ const report = (over: Partial<WeekReport> = {}): WeekReport => ({
   slots: [],
   openHours: { saw: week(), welder: week() },
   crew: {},
+  workUntil: {},
   down: null,
   received: [],
   completed: [],

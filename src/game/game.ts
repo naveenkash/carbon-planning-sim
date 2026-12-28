@@ -833,6 +833,14 @@ function runWeek(state: GameState): GameState {
   let goodwill = state.goodwill;
 
   const staffed = staffedHours(state, schedule);
+  // How long each station has work for it. A step the scheduler could place nowhere still needs its station.
+  const workUntil: Record<string, number> = {};
+  for (const operation of schedule.operations) {
+    if (!operation.workCenterId) continue;
+    if (operation.start !== null && operation.end !== null && operation.end <= operation.start) continue;
+    const until = operation.end ?? Number.MAX_SAFE_INTEGER;
+    workUntil[operation.workCenterId] = Math.max(workUntil[operation.workCenterId] ?? 0, until);
+  }
   // What each job got done, and which jobs finished.
   const slots: FloorSlot[] = [];
   const completedJobs: WeekReport["completed"] = [];
@@ -1045,6 +1053,7 @@ function runWeek(state: GameState): GameState {
           }))
       ])
     ),
+    workUntil,
     crew: Object.fromEntries(
       places(state).map((id) => [
         id,

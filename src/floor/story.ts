@@ -4,7 +4,7 @@
 // beat, so the cash shown while the week plays ends at the report's own total.
 import { DAY_MS, dayLabel, dayToMs, HOUR_MS, msToDay } from "../game/dates.ts";
 import type { WeekReport } from "../game/types.ts";
-import { count, duration } from "../game/words.ts";
+import { count } from "../game/words.ts";
 import { placeName, STATION_NAME, type StationId } from "../game/world.ts";
 import { playRange } from "./playback.ts";
 
@@ -22,6 +22,21 @@ export type Beat = {
   amount: number;
   /** True for the routine steps of a job, shown smaller. */
   minor: boolean;
+  /** The job the line is about, when the title starts with its name: the list shows it heavier than the rest. */
+  subject?: string;
+  /** A job step's work, kept apart from the words so the list can set it out: what is made and how long it takes. */
+  work?: StepWork;
+};
+
+export type StepWork = {
+  /** The step's name, such as "Assemble". */
+  step: string;
+  /** What the job makes and how many, when this one visit does the whole step. */
+  made?: { name: string; quantity: number };
+  /** Open hours the whole step takes at the station, when this one visit does it. Closed hours are left out. */
+  hours?: number;
+  /** People working the step together, when more than one. */
+  people?: number;
 };
 
 /**
@@ -96,10 +111,13 @@ export function weekStory(
     }
   }
 
-  // A weekday with nobody at a station: one line for each run of such days.
+  // A weekday with nobody at a station: one line for each run of such days. An empty station with no
+  // work for it holds nothing up, so it is not told. A week saved before `workUntil` existed tells them all.
+  const workUntil = (report as Partial<WeekReport>).workUntil;
   for (const [stationId, days] of Object.entries(report.crew)) {
     for (let day = 0; day < 5; day++) {
       if ((days[day] ?? []).length > 0 || (day > 0 && (days[day - 1] ?? []).length === 0)) continue;
+      if (workUntil && (workUntil[stationId] ?? 0) <= report.start + day * DAY_MS + 8 * HOUR_MS) continue;
       let last = day;
       while (last < 4 && (days[last + 1] ?? []).length === 0) last += 1;
       const from = dayLabel(msToDay(report.start + day * DAY_MS)).slice(0, 3);
@@ -143,17 +161,27 @@ export function weekStory(
     // The time on a product's page is for one; a job for several takes that many times as long.
     const made = report.completed.find((job) => job.jobId === slot.jobId);
     const whole = report.slots.filter((other) => other.operationId === slot.operationId).length === 1 && slot.finished;
-    const hours = (slot.end - slot.start) / HOUR_MS;
-    const work =
+    // Only the hours the station was open count: a step that runs past the shift's end waits out the night.
+    const hours =
+      (report.openHours[slot.stationId] ?? []).reduce(
+        (sum, open) => sum + Math.max(0, Math.min(open.end, slot.end) - Math.max(open.start, slot.start)),
+        0
+      ) / HOUR_MS;
+    const work: StepWork =
       made && whole
-        ? `${slot.name} ${count(made.quantity, nameOf(made.itemId))}: ${duration(hours)}${made.quantity > 1 ? `, ${duration(hours / made.quantity)} each` : ""}${slot.operators.length > 1 ? `, with ${slot.operators.length} people` : ""}`
-        : slot.name;
+        ? {
+            step: slot.name,
+            made: { name: nameOf(made.itemId), quantity: made.quantity },
+            hours,
+            ...(slot.operators.length > 1 ? { people: slot.operators.length } : {})
+          }
+        : { step: slot.name };
     add({
       at: slot.start,
       title: `${slot.jobId} starts on the ${station(slot.stationId)}`,
-      detail: blocker
-        ? `${work}. It waited for ${blocker.jobId}, which was ahead of it in line.`
-        : `${work}. The station was free.`,
+      subject: slot.jobId,
+      work,
+      detail: blocker ? `It waited for ${blocker.jobId}, which was ahead of it in line.` : "The station was free.",
       where: slot.stationId,
       minor: true
     });
@@ -163,6 +191,7 @@ export function weekStory(
     add({
       at: end,
       title: `${slot.jobId} is still on the ${station(slot.stationId)}`,
+      subject: slot.jobId,
       detail: "The week ended before this step did. It carries on next Monday.",
       where: slot.stationId,
       minor: true
@@ -176,6 +205,7 @@ export function weekStory(
       at,
       tone: "good",
       title: `${done.jobId} is finished`,
+      subject: done.jobId,
       detail: `${count(done.quantity, nameOf(done.itemId))} ${done.quantity === 1 ? "goes" : "go"} to the shelf.`,
       where
     });
@@ -198,6 +228,7 @@ export function weekStory(
       at: last ? last.end : end,
       tone: "bad",
       title: `${stuck.jobId} waits for ${nameOf(stuck.itemId)}`,
+      subject: stuck.jobId,
       detail: `Its work is done, but the ${nameOf(stuck.itemId)} it needs is made here and is not finished. Start that job first.`,
       where: last?.stationId ?? null
     });

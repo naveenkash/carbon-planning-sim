@@ -3,9 +3,10 @@ import { dayLabel } from "../../game/dates.ts";
 import { RUSH_FEE } from "../../game/economy.ts";
 import { DEADLINE_MEANS, DEADLINE_NAME } from "../../game/explain.ts";
 import { DEADLINE_TYPES, MAX_PRIORITY } from "../../game/game.ts";
+import { count, duration } from "../../game/words.ts";
 import { money, nth } from "../common/format.ts";
 import { DEADLINE_SHORT, QUEUE_RULE } from "../common/stations.ts";
-import { Qty } from "../common/Value.tsx";
+import { Hours, Qty } from "../common/Value.tsx";
 import { useScreen } from "../screen/screen.tsx";
 
 export function JobsTab() {
@@ -123,6 +124,29 @@ export function JobsTab() {
                 </button>
               )}
             </div>
+            {(() => {
+              // How much work the job still holds, and the day the schedule has it done.
+              const steps = schedule.operations.filter((op) => op.jobId === job.id && op.durationHours > 0);
+              const placed = schedule.jobs.find((entry) => entry.jobId === job.id);
+              if (steps.length === 0) return null;
+              return (
+                <dl className="pairs">
+                  <dt>Work</dt>
+                  <dd data-tip={`${steps.map((op) => `${op.name} ${duration(op.durationHours)}`).join(", ")}.`}>
+                    <Hours value={steps.reduce((sum, op) => sum + op.durationHours, 0)} />
+                    <span className="each">{count(steps.length, "step")}</span>
+                  </dd>
+                  <dt>Done</dt>
+                  <dd
+                    className={placed?.late ? "behind" : ""}
+                    data-tip="The day the schedule finishes its last step, with this week's people and hours."
+                  >
+                    {placed?.projectedFinishDay ? dayLabel(placed.projectedFinishDay) : "Not placed yet"}
+                    {placed?.late && <span className="each">after its due day</span>}
+                  </dd>
+                </dl>
+              );
+            })()}
             {planning && jobOpen === job.id && (
               <div className="pick" role="radiogroup" aria-label={`Deadline type of ${job.id}`}>
                 {DEADLINE_TYPES.map((type) => (

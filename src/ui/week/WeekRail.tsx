@@ -4,6 +4,7 @@ import { placeName } from "../../game/world.ts";
 import { away } from "../common/away.ts";
 import { clockOf, signed } from "../common/format.ts";
 import { useScreen } from "../screen/screen.tsx";
+import { BeatTitle, BeatWork } from "./BeatLine.tsx";
 import { sayNow } from "./sayNow.ts";
 
 export function WeekRail() {
@@ -72,7 +73,7 @@ export function WeekRail() {
                 <span className="num">
                   {dayLabel(msToDay(upcoming.at)).slice(0, 3)} {clockOf(upcoming.at)}{" "}
                 </span>
-                {upcoming.title}
+                <BeatTitle beat={upcoming} />
               </>
             ) : (
               <>
@@ -101,16 +102,20 @@ export function WeekRail() {
                   }}
                 >
                   <time>
-                    {dayLabel(msToDay(beat.at)).slice(0, 3)}
-                    <br />
+                    <b>{dayLabel(msToDay(beat.at)).slice(0, 3)}</b>
                     {told && beat.at === told.start ? "start" : clockOf(beat.at)}
                   </time>
-                  <h3>{beat.title}</h3>
+                  <h3>
+                    <span>
+                      <BeatTitle beat={beat} />
+                    </span>
+                  </h3>
                   {beat.amount !== 0 ? (
                     <span className={`amt ${beat.amount > 0 ? "good" : "bad"}`}>{signed(beat.amount)}</span>
                   ) : (
                     <span />
                   )}
+                  {beat.work && <BeatWork work={beat.work} />}
                   {beat.detail && <p>{beat.detail}</p>}
                 </button>
               </li>

@@ -58,6 +58,11 @@ export type WeekReport = {
   openHours: Record<string, { start: number; end: number }[]>;
   /** Who stood at each station on each day of the week, Monday first, by name. */
   crew: Record<string, string[][]>;
+  /**
+   * For each station with work for it as the week opened, the instant the last of that work ends.
+   * That can be after the week. A station with no work for it is left out.
+   */
+  workUntil: Record<string, number>;
   /** A station that was broken, and the instant it came back. */
   down: { stationId: string; until: number } | null;
   received: { poId: string; itemId: string; quantity: number; day: string }[];

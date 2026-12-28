@@ -74,6 +74,30 @@ describe("weekStory", () => {
     for (const beat of waited) expect(beat.minor).toBe(true);
   });
 
+  it("a step's start names its job and sets its work apart from the reason", () => {
+    const starts = reports(7, busyWeek)
+      .flatMap((report) => weekStory(report))
+      .filter((beat) => beat.title.includes("starts on"));
+    expect(starts.length).toBeGreaterThan(0);
+    for (const beat of starts) {
+      expect(beat.title.startsWith(beat.subject!)).toBe(true);
+      expect(beat.work!.step).not.toBe("");
+      expect(beat.detail).not.toContain(beat.work!.step);
+    }
+    // A step done in one visit says how many it makes and how long that takes; a step split over visits does not.
+    const whole = starts.filter((beat) => beat.work!.made);
+    expect(whole.length).toBeGreaterThan(0);
+    for (const beat of whole) expect(beat.work!.hours).toBeGreaterThan(0);
+    // A step that runs overnight counts its open hours only: no week here has a station open past 16 hours a day.
+    const week = reports(7, busyWeek)[0]!;
+    for (const slot of week.slots) {
+      const line = weekStory(week).find((beat) => beat.at === slot.start && beat.subject === slot.jobId);
+      const days = Math.ceil((slot.end - slot.start) / 86_400_000);
+      if (line?.work?.hours !== undefined) expect(line.work.hours).toBeLessThanOrEqual(days * 16);
+    }
+    for (const beat of starts.filter((other) => !other.work!.made)) expect(beat.work!.hours).toBeUndefined();
+  });
+
   it("a week where nothing was released still closes its books", () => {
     const report = reports(7, advanceWeek)[0]!;
     const beats = weekStory(report);
@@ -284,18 +308,34 @@ describe("the week's timeline", () => {
 });
 
 describe("a station with nobody at it", () => {
-  const emptyWednesday = (state: GameState) => {
+  const emptyDays = (days: number[]) => (state: GameState) => {
     for (let guard = 0; guard < 20; guard++) {
       const order = currentPlan(state).items.flatMap((item) => item.plannedOrders)[0];
       if (!order) break;
       state = applyMove(state, { type: "release", plannedOrderId: order.id }).state;
     }
-    for (const day of [2, 3])
-      state = applyMove(state, { type: "assign", personId: "dara", day, stationId: null }).state;
+    for (const day of days) state = applyMove(state, { type: "assign", personId: "dara", day, stationId: null }).state;
     return advanceWeek(state);
   };
-  const week = emptyWednesday(newGame(7)).history[0]!;
+  // The bench's work is done by Tuesday night, so Wednesday and Thursday hold nothing up; Monday and Tuesday do.
+  const week = emptyDays([2, 3])(newGame(7)).history[0]!;
+  const lateStart = emptyDays([0, 1])(newGame(7)).history[0]!;
   const wednesday = week.start + 2 * 86_400_000;
+
+  it("is not told when no job needs the station", () => {
+    let idle = newGame(7);
+    for (const day of [2, 3]) idle = applyMove(idle, { type: "assign", personId: "dara", day, stationId: null }).state;
+    const quiet = advanceWeek(idle).history[0]!;
+    expect(quiet.slots).toEqual([]);
+    expect(quiet.crew.bench![2]).toEqual([]);
+    expect(weekStory(quiet).some((beat) => beat.title.startsWith("Nobody at the"))).toBe(false);
+  });
+
+  it("is not told for days after the station's last work is done", () => {
+    expect(week.workUntil.bench).toBeLessThanOrEqual(wednesday + 8 * 3_600_000);
+    expect(week.crew.bench![2]).toEqual([]);
+    expect(weekStory(week).some((beat) => beat.title.startsWith("Nobody at the"))).toBe(false);
+  });
 
   it("reads as unstaffed in shop hours, as closed at night, and staffed again on Friday", () => {
     expect(stationsAt(week, wednesday + 10 * 3_600_000).bench!.state).toBe("unstaffed");
@@ -308,9 +348,9 @@ describe("a station with nobody at it", () => {
   });
 
   it("is told once for the run of empty days, at the hour the shift would have begun", () => {
-    const lines = weekStory(week).filter((beat) => beat.title.startsWith("Nobody at the"));
-    expect(lines.map((beat) => beat.title)).toEqual(["Nobody at the Assembly Bench, Wed to Thu"]);
-    expect(lines[0]!.at).toBe(wednesday + 8 * 3_600_000);
+    const lines = weekStory(lateStart).filter((beat) => beat.title.startsWith("Nobody at the"));
+    expect(lines.map((beat) => beat.title)).toEqual(["Nobody at the Assembly Bench, Mon to Tue"]);
+    expect(lines[0]!.at).toBe(lateStart.start + 8 * 3_600_000);
     expect(lines[0]!.where).toBe("bench");
     expect(weekStory(reports(7, busyWeek)[0]!).some((beat) => beat.title.startsWith("Nobody at the"))).toBe(false);
   });

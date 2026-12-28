@@ -29,6 +29,7 @@ export function App() {
     closeGuide,
     coach,
     coachDone,
+    dueNow,
     coachShown,
     dragging,
     floor,
@@ -145,6 +146,7 @@ export function App() {
         {coachShown && guide !== null && (
           <Coach
             at={guide}
+            ticketsLeft={dueNow.length}
             done={coachDone}
             onNext={() => setGuide(guide + 1)}
             onBack={guide > 0 && COACH[guide - 1]!.when === mode ? () => setGuide(guide - 1) : null}
