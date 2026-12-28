@@ -1,0 +1,6 @@
+{
+  // Editors read the nearest tsconfig.json. This one gives them the engine's own settings,
+  // so the @carbon/* imports here resolve into external/carbon as they do in `pnpm typecheck:engine`.
+  "extends": "../../tsconfig.engine.json",
+  "include": ["."]
+}

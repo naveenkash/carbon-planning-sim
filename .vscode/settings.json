@@ -1,0 +1,6 @@
+{
+  // external/carbon has its own lint config, for Carbon's own checks. The game lints with the
+  // root .oxlintrc.json only, the same as `pnpm lint` (oxlint --disable-nested-config).
+  "oxc.disableNestedConfig": true,
+  "oxc.configPath": ".oxlintrc.json"
+}
