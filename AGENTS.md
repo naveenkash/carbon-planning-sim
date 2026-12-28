@@ -30,8 +30,12 @@ Each layer imports only from the ones above it in this list. The linter stops a 
 ## The screen (`src/ui/`)
 
 - `App.tsx` lays out the screen. It holds no state.
-- `screen/screen.tsx` is the one place state lives. `useScreenState()` runs once in `App`; every other component
-  reads what it needs with `useScreen()`. Do not pass screen state down as props, and do not add a second store.
+- State lives in `screen/`. `useScreenState()` runs once in `App` and calls one hook per subject, in this order:
+  `useGame` (the run and its mode), `usePlanData` (what the plan holds), `useCustomerCalls`, `useView` (what is open
+  or pointed at), `useMoves` (the player's moves and undo), `usePlayback` (a week as it plays), `useResult`,
+  `useKeys`, `useTour`. A hook takes the hooks before it and never reads one that comes later.
+- Every other component reads what it needs with `useScreen()`. Do not pass screen state down as props, and do not
+  add a second store. New state goes in the hook of its subject.
 - One component per file, named for what the player sees, in the folder of its part of the screen:
   `layout/` (top bar, station chips, change panel), `plan/` (orders and the Plan tabs), `week/` (the week as it
   plays and its result), `dialogs/`, `common/` (small pieces used everywhere).
@@ -59,6 +63,5 @@ play it in the running game.
 
 ## Known debt
 
-- `screen/screen.tsx` is one hook of about 1,100 lines. Its parts (the run and its undo trail, the week's playback
-  clock, drag and drop, the tour) read each other freely, so cutting it needs a design, not a file move.
+- `usePlayback.ts` and `useMoves.ts` are still about 300 lines each, and the hooks hand each other wide objects.
 - `src/engine/job-order.ts` and `planning-periods.ts` restate two rules Carbon keeps in server-only files.
