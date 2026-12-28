@@ -31,6 +31,7 @@ export function App() {
     coachDone,
     dueNow,
     coachShown,
+    setFloorReady,
     dragging,
     floor,
     floorCrew,
@@ -80,6 +81,7 @@ export function App() {
           hotBay={inWarehouse ? rowOver : null}
           onBay={onBay}
           onBayClick={onBayClick}
+          onReady={() => setFloorReady(true)}
           nameOf={itemName}
           restDown={state.chaos?.type === "machine-down" && !playing ? state.chaos.stationId : null}
           speed={speed}

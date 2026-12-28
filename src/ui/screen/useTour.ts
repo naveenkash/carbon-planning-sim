@@ -12,7 +12,7 @@ import type { View } from "./useView.ts";
 export function useTour(game: Game, data: PlanData, view: View, moves: Moves) {
   const { mode } = game;
   const { firstMake } = data;
-  const { planTab, setPlanTab } = view;
+  const { floorReady, planTab, setPlanTab } = view;
   const { applied } = moves;
   const [guide, setGuide] = useState<number | null>(() => {
     try {
@@ -30,7 +30,7 @@ export function useTour(game: Game, data: PlanData, view: View, moves: Moves) {
     }
   };
   const coach = guide !== null ? (COACH[guide] ?? null) : null;
-  const coachShown = coach !== null && coach.when === mode;
+  const coachShown = floorReady && coach !== null && coach.when === mode;
   const coachDone =
     coachShown &&
     ((

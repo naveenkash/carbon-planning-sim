@@ -19,6 +19,8 @@ export function useView(game: Game, data: PlanData) {
   // The question on screen before a run is given up: back to week 1 of this shop, or a new shop.
   const [asking, setAsking] = useState<false | "reset" | "new">(false);
   const [words, setWords] = useState(false);
+  // False while the floor's models load: nothing that asks the player to act shows over the loading screen.
+  const [floorReady, setFloorReady] = useState(false);
   /** The station an overtime token is being dragged over on the floor. */
   const shiftOver = useRef<string | null>(null);
   // The product page stays on its last product while it eases out.
@@ -152,6 +154,8 @@ export function useView(game: Game, data: PlanData) {
     setSpareAsk,
     setWholeWeek,
     setWords,
+    floorReady,
+    setFloorReady,
     shelf,
     shiftOver,
     shownProduct,

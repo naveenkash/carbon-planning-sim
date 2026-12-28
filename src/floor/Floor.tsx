@@ -70,6 +70,8 @@ type Props = {
   onBay: (itemId: string | null) => void;
   /** Called when a bay is clicked. */
   onBayClick: (itemId: string) => void;
+  /** Called once, when the models are in and the floor is drawn. */
+  onReady?: () => void;
   /** What to call an item in a popup. */
   nameOf: (itemId: string) => string;
   speed: number;
@@ -101,6 +103,7 @@ export const Floor = forwardRef<FloorHandle, Props>(function Floor(
     hotBay,
     onBay,
     onBayClick,
+    onReady,
     crew,
     cast,
     second,
@@ -251,6 +254,7 @@ export const Floor = forwardRef<FloorHandle, Props>(function Floor(
         opened.onDrop = (held, under) => live.current.hands?.drop(held, under) ?? false;
         opened.onPick = (under) => live.current.hands?.pick(under);
         setReady(true);
+        onReady?.();
         wake();
         let last = performance.now();
         const tick = (time: number) => {
