@@ -6,11 +6,13 @@ to rush, call the day each job will finish, and then watch the week play out.
 
 The game holds no planning rules of its own. MRP suggestions and the shop-floor
 schedule come from [Carbon](https://github.com/crbnos/carbon)'s real planning
-engine, bundled into `engine/`.
+engine. Carbon is a git submodule in `external/carbon`, and the game runs its
+planner and scheduler from source.
 
 ## Play
 
 ```bash
+git clone --recurse-submodules <this repo>
 pnpm install
 pnpm dev
 ```
@@ -56,13 +58,14 @@ move. A wall between you and the floor drops out of the way.
 
 | Folder | What it holds |
 | --- | --- |
-| `engine/` | Carbon's planner and scheduler, bundled. `source.json` names the Carbon commit. Do not edit. |
+| `external/carbon/` | Carbon, as a git submodule pinned to one commit. Never edited here. |
+| `src/engine/` | The simulator: it turns a small shop into the inputs Carbon's MRP and scheduler take, and runs them in a browser. `api.d.ts` is the part the game uses. |
 | `src/game/` | The game's rules: moves, the week step, money. Pure and tested. |
 | `src/floor/` | `playback.ts` says what the floor shows at any instant of a week, `story.ts` tells the week as events, and `Scene.ts` draws it with three.js. |
 | `src/ui/` | The React screen. |
 | `art/` | `factory.py` models the workshop in Blender and exports every model. |
 | `public/models/` | The exported models and `layout.json`. Committed, so a build needs no Blender. |
-| `scripts/` | `sync-engine.mjs`, `balance.ts`. |
+| `scripts/` | `typecheck-engine.mjs`, `balance.ts` and its runner. |
 
 ## Commands
 
@@ -71,19 +74,29 @@ pnpm test          # rules, playback and the engine contract
 pnpm typecheck
 pnpm build
 pnpm balance 500   # play 500 seeded runs with fixed strategies
-pnpm sync-engine ../path/to/carbon   # rebuild engine/ from a Carbon checkout
+pnpm typecheck:engine   # src/engine against Carbon's source
+pnpm update-carbon      # move external/carbon to Carbon's newest main
 blender -b -P art/factory.py   # rebuild every model in public/models
 ```
 
 ## Keeping in step with Carbon
 
-`pnpm sync-engine` bundles `packages/planning/src/simulator` from a Carbon
-checkout, refuses server-only code, and checks `engine/simulator.d.ts` against
-Carbon's own types. `src/game/engine-contract.test.ts` stores what the engine
-plans and schedules for a fixed shop, so a Carbon change that alters an outcome
-shows up as a failing test. `.github/workflows/sync-engine.yml` does this every
-night and opens a pull request.
+`external/carbon` is pinned to one Carbon commit. `pnpm update-carbon` moves it
+to Carbon's newest `main`; then run the checks and commit the new pin.
+
+- `pnpm typecheck:engine` compiles `src/engine` against Carbon's source and
+  proves `src/engine/api.d.ts` still says what the engine does.
+- `src/game/engine-contract.test.ts` stores what the engine plans and schedules
+  for a fixed shop, so a Carbon change that alters an outcome fails a test.
+- The build stops if Carbon's planner starts to import server-only code.
+
+Two small files in `src/engine` restate rules that Carbon keeps inside
+server-only files, so they cannot be imported: `job-order.ts` (the order jobs
+are scheduled in, from `run-schedule.ts`) and `planning-periods.ts` (the
+planning weeks, from `mrp.ts`). If Carbon changes either rule, change it here.
+
+If `external/carbon` is empty after a clone, run `git submodule update --init`.
 
 ## Licence
 
-AGPL-3.0-only, the licence of the Carbon code in `engine/`.
+AGPL-3.0-only, the licence of the Carbon code this game runs.

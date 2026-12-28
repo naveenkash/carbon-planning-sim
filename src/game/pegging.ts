@@ -2,7 +2,7 @@
 // Which demand each ticket answers. Carbon's planner nets demand against supply
 // week by week and does not say which order a planned order is for, so the game
 // works it out the way a planner would by hand: first come, first served.
-import type { PlanResult } from "../../engine/simulator.js";
+import type { PlanResult } from "@engine";
 import type { GameState } from "./types.ts";
 
 /** One thing a ticket is for, and how many of the ticket's units go to it. */

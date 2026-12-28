@@ -4,7 +4,7 @@
 import { addDays, DAY_MS, dayLabel, daysBetween, HOUR_MS } from "./dates.ts";
 import { CALL_BONUS } from "./economy.ts";
 import { crewAt, currentPlan, places, plannedCharges, staffedHours, weekSchedule } from "./game.ts";
-import type { DeadlineType, ReorderingPolicy, ScenarioPolicy } from "../../engine/simulator.js";
+import type { DeadlineType, ReorderingPolicy, ScenarioPolicy } from "@engine";
 import type { GameState, Move } from "./types.ts";
 import { count, duration } from "./words.ts";
 import { baseOf, MACHINE_PACED, PERSON_NAME, type Place, placeName, SELLABLE, secondOf, STATION_NAME, UNIT_VALUE } from "./world.ts";

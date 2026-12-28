@@ -8,7 +8,7 @@ import {
   releasePlannedOrder,
   type Scenario,
   scheduleScenario
-} from "../../engine/simulator.js";
+} from "@engine";
 import { busyShop } from "./busy-shop.ts";
 
 /** A shop with enough going on for the plan and the schedule to have something to say. */

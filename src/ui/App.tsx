@@ -15,7 +15,7 @@ import { type Beat, type Midweek, type StationNow, stationLoads, stationsAt, tim
 import { weekVerdict } from "../floor/verdict.ts";
 import { addDays, DAY_MS, dayLabel, daysBetween, dayToMs, msToDay } from "../game/dates.ts";
 import { EXPEDITE_FEE, OVERTIME_FEE, RUSH_FEE, STAR_SCORES, score, stars } from "../game/economy.ts";
-import type { DeadlineType } from "../../engine/simulator.js";
+import type { DeadlineType } from "@engine";
 import { ReorderRule } from "./ReorderRule.tsx";
 import { SecondMachine } from "./SecondMachine.tsx";
 import { DEADLINE_MEANS, DEADLINE_NAME, type Explanation, explainMove, type StationCapacity, stationCapacity, whyOrdered } from "../game/explain.ts";

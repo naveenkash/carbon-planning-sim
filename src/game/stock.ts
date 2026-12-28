@@ -2,7 +2,7 @@
 // What the shop has, what it is waiting for and what each thing is made of,
 // read from the same scenario Carbon's planner reads. Nothing here plans: the
 // "suggested" numbers are MRP's own tickets, only added up.
-import type { PlanResult, PlannedOrderView, ScenarioItem, ScenarioPolicy } from "../../engine/simulator.js";
+import type { PlanResult, PlannedOrderView, ScenarioItem, ScenarioPolicy } from "@engine";
 import { addDays } from "./dates.ts";
 import type { GameState } from "./types.ts";
 import { SELLABLE, STATION_NAME, type StationId, UNIT_VALUE } from "./world.ts";

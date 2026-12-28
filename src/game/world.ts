@@ -4,7 +4,7 @@ import {
   type Scenario,
   type ScenarioRoutingStep,
   scenarioItem
-} from "../../engine/simulator.js";
+} from "@engine";
 
 /** A run starts on this Monday. */
 export const START_DAY = "2027-01-04";

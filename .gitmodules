@@ -1,0 +1,4 @@
+[submodule "external/carbon"]
+	path = external/carbon
+	url = https://github.com/crbnos/carbon.git
+	shallow = true

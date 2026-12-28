@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import type { DeadlineType, ReorderingPolicy, Scenario } from "../../engine/simulator.js";
+import type { DeadlineType, ReorderingPolicy, Scenario } from "@engine";
 import type { Rng } from "./rng.ts";
 import type { PersonId, Place, SellableId, StationId } from "./world.ts";
 

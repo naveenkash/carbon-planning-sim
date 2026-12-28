@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { useState } from "react";
-import type { ScenarioPolicy } from "../../engine/simulator.js";
+import type { ScenarioPolicy } from "@engine";
 import { REORDER_NAME, reorderSummary } from "../game/explain.ts";
 import { MAX_REORDER_NUMBER, REORDER_POLICIES } from "../game/game.ts";
 import type { ReorderChange } from "../game/types.ts";

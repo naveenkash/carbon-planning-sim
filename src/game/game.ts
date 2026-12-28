@@ -10,7 +10,7 @@ import {
   scheduleScenario,
   type DeadlineType,
   type ReorderingPolicy
-} from "../../engine/simulator.js";
+} from "@engine";
 import { addDays, DAY_MS, daysBetween, HOUR_MS, msToDay } from "./dates.ts";
 import { draw } from "./deck.ts";
 import {

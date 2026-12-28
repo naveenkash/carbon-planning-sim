@@ -2,7 +2,7 @@
 import * as fc from "fast-check";
 import { busyShop } from "./busy-shop.ts";
 import { describe, expect, it } from "vitest";
-import { scheduleScenario } from "../../engine/simulator.js";
+import { scheduleScenario } from "@engine";
 import { addDays, DAY_MS, HOUR_MS } from "./dates.ts";
 import { EXPEDITE_FEE, GOODWILL, OVERTIME_FEE, RUSH_FEE, TRAINING_FEE } from "./economy.ts";
 import {

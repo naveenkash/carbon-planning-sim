@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// The part of Carbon's @carbon/planning/simulator this game uses. It is
-// written by hand, and `pnpm sync-engine` fails when it no longer matches
-// Carbon's own types, so it cannot drift without someone seeing it.
+// The part of the engine this game uses, written by hand. The game is compiled
+// against this file, and `pnpm typecheck:engine` fails when it no longer matches
+// the engine's own types, so it cannot drift without someone seeing it.
 
 export type ReorderingPolicy =
   | "Manual Reorder"

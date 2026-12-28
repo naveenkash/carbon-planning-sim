@@ -1,0 +1,38 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": [
+      "ES2023",
+      "DOM"
+    ],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "allowImportingTsExtensions": true,
+    "types": [
+      "node"
+    ],
+    "paths": {
+      "@carbon/planning/*": [
+        "./external/carbon/packages/planning/src/*"
+      ],
+      "@carbon/utils/*": [
+        "./external/carbon/packages/utils/src/*"
+      ],
+      "@carbon/database": [
+        "./external/carbon/packages/database/src/index.ts"
+      ],
+      "@carbon/database/*": [
+        "./external/carbon/packages/database/src/*"
+      ],
+      "@carbon/ee/pegging": [
+        "./external/carbon/packages/ee/src/pegging/index.ts"
+      ]
+    }
+  },
+  "include": [
+    "src/engine"
+  ]
+}
