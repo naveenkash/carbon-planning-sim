@@ -1,58 +1,84 @@
 # Due Date
 
-A game about planning and scheduling a small bike workshop. You have eight
-weeks. Each week you decide what to release, where to add hours and which job
-to rush, call the day each job will finish, and then watch the week play out.
+A game that teaches production planning and scheduling. You run a small bike
+workshop for eight weeks: each week you decide what to make, what to buy and
+who works where, then watch the week play out on a 3D shop floor and read what
+your plan did.
 
-The game holds no planning rules of its own. MRP suggestions and the shop-floor
-schedule come from [Carbon](https://github.com/crbnos/carbon)'s real planning
-engine. Carbon is a git submodule in `external/carbon`, and the game runs its
-planner and scheduler from source.
+![A week playing: the shop floor, the list of what is happening, and the week's schedule](docs/week.jpg)
+
+The game holds no planning rules of its own. The suggestions for what to make
+and buy (MRP) and the shop-floor schedule come from
+[Carbon](https://github.com/crbnos/carbon)'s real planning engine. Carbon is a
+git submodule in `external/carbon`, and the game runs its planner and scheduler
+from source, in the browser. What you learn here is how the real app behaves.
 
 ## Play
 
+You need [Node](https://nodejs.org) 22 or newer and [pnpm](https://pnpm.io).
+
 ```bash
-git clone --recurse-submodules <this repo>
+git clone --recurse-submodules https://github.com/naveenkash/carbon-planning-sim.git
+cd carbon-planning-sim
 pnpm install
 pnpm dev
 ```
 
-Add `?seed=42` to the address to play a given run; the same seed always deals
-the same orders and the same luck.
+Then open the address `pnpm dev` prints. The first run starts a tour that
+teaches the first week one task at a time; "How to play" opens it again.
 
-The workshop is a 3D scene. Drag to look around, scroll to zoom, right-drag to
-move. A wall between you and the floor drops out of the way.
-
-- **Planning.** Every change you make is explained in the card at the bottom:
-  what it did to the queue, the due dates and your fees. Undo and Redo (or the
-  arrow keys) step through the week's changes. Click a station's name to choose
-  its hours. Every control says what it does when the pointer rests on it.
-  The Plan panel has a page for each of Carbon's planning screens: Materials
-  (Material Planning), Jobs (Priorities) and People (Resource Planning).
-- **People.** Four people, each trained on two stations. Choose where each one
-  works on each weekday. A station with nobody at it makes nothing. Two people
-  at one station share the labor of each job. The page also shows each
-  station's capacity: its staffed hours and how much of them the released jobs
-  fill.
-- **The week.** While a week plays, a list names each thing as it happens and
-  why, and a panel shows what each station is doing at that instant and who is
-  at it. The timeline is the week's schedule: a lane for each station, a block
-  for each step. Drag it to move back and forth; the arrow keys jump from one
-  event to the next, and space pauses. Playback slows at each event.
-- `H` hides the panels. "How to play" walks through the screen again.
+Add `?seed=42` to the address to play a given shop: the same seed always deals
+the same customers, orders and luck.
 
 ## How a week works
 
-1. **Orders arrive.** Some weeks bring trouble too: a broken machine, a late
-   supplier, a rush order, a person out sick.
-2. **Plan.** MRP's suggestions are the dashed cards. Drag one onto the floor to
-   release it: a Make becomes a job, a Buy becomes a truck. Each ticket says
-   which demand it is for. Move the crew to where the work is. Drop a shift token
-   on a station for more hours. Rush a job to put it ahead of every promise.
-   Expedite a truck. Decline an order you cannot make.
-3. **Call it.** Pick the day you think each job finishes.
-4. **Run.** Carbon's scheduler places every operation and the floor plays it.
-5. **Debrief.** Every charge is listed, with the one rule that shaped the week.
+![Planning a week: customer orders on the left, the plan on the right, your changes at the bottom](docs/plan.jpg)
+
+1. **Orders arrive.** Customers order bikes with a due day and a price. Some
+   weeks bring trouble too: a broken machine, a late supplier, a person out sick.
+2. **Plan.** Carbon's planner compares the orders with your stock and writes a
+   ticket for each thing to make or buy. Nothing happens until you act on one.
+   - **Tickets.** Start job on a MAKE ticket, Order parts on a BUY ticket. Each
+     ticket names the customer order it is for.
+   - **Stock.** What is on the shelf, on the way and already promised, in a 3D
+     warehouse. Set a reorder rule for a part here.
+   - **Jobs.** The order the stations take your jobs in and why, the hours of
+     work each holds, and the day it will be done. Change a job's deadline type
+     or priority.
+   - **People.** Four people, each trained on two stations. Choose where each
+     works on each day, on this page or by picking a person up on the floor.
+     A station with nobody at it makes nothing. Train a person on another
+     station, or add a second machine.
+   - **More hours and other moves.** Drop a Saturday or Evenings token on a
+     station, ask a supplier to deliver sooner, or decline an order you cannot
+     make.
+
+   Every change is explained in the card at the bottom: what it did to the
+   queue, the due days and your costs. Undo and Redo step through the week's
+   changes.
+3. **Run the week.** Carbon's scheduler places every job step on its station,
+   hour by hour, and the floor plays it. A list names each thing as it happens
+   and why. The timeline is the week's schedule: a lane for each station, a
+   block for each step. You can stop the clock a few times a week to change
+   the plan.
+4. **Read the result.** Every charge is listed, with the one rule that decided
+   the week and what to try next. A paper prints what your customers said.
+
+After eight weeks the game scores your cash and goodwill beside what Carbon's
+planner would have earned by following every ticket.
+
+## Controls
+
+| Where | Control |
+| --- | --- |
+| The floor | Drag to look around, scroll to zoom, right-drag to move. A wall between you and the floor drops out of the way. |
+| Planning | `Ctrl`/`Cmd`+`Z` undoes, with `Shift` redoes. The left and right arrow keys step through the week's changes. |
+| The week | `Space` pauses. The arrow keys jump from one event to the next. Drag the timeline to go back and forth. |
+| Anywhere | `H` hides the panels. `Esc` closes what is open. Every control says what it does when the pointer rests on it. |
+
+"Products" shows what each bike is made of, the stations it visits and how long
+each takes. "Words" explains every planning term the game uses. "Reset" goes
+back to week 1 of the same shop; "New run" opens a new one.
 
 ## Layout
 
