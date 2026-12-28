@@ -2,5 +2,6 @@ node_modules
 dist
 .DS_Store
 art/.cache
+art/out
 *.blend1
 __pycache__/

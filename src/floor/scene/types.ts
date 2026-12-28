@@ -6,7 +6,10 @@ import type { StationState } from "../playback.ts";
 export type Wall = { node: THREE.Object3D; normal: THREE.Vector3; at: THREE.Vector3; up: number };
 export type Door = { node: THREE.Object3D; wall: Wall; at: THREE.Vector3; open: number };
 export type Station = {
-  variants: Record<StationState, THREE.Object3D>;
+  /** The model of each state. Only the idle one is sure to be there: the others load after the floor is shown. */
+  variants: Partial<Record<StationState, THREE.Object3D>>;
+  /** The model on show now: the state's own, or the idle one until that has loaded. */
+  shown: THREE.Object3D;
   spinners: { node: THREE.Object3D; axis: "x" | "z" }[];
   speed: number;
   angle: number;

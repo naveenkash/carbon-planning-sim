@@ -36,28 +36,67 @@ export class Stations {
     this.stage.scene.add(this.arc);
   }
 
-  /** Stands every station's models on the floor. */
+  /** Stands every station's idle model on the floor. */
   build(models: Record<string, THREE.Object3D>) {
     for (const [id, spot] of Object.entries(this.stage.layout.stations)) {
-      const variants = {} as Record<StationState, THREE.Object3D>;
-      const spinners: Station["spinners"] = [];
-      for (const state of STATES) {
-        const model = models[`${id}_${state}`]!;
-        model.visible = state === "idle";
-        model.traverse((node) => {
-          // Only the pivot turns. The mesh hanging from it shares its name's start and sits metres
-          // off its own origin, so turning it too would swing the part out across the floor.
-          if (!node.children.some((child) => child.name === `${node.name}_mesh`)) return;
-          if (node.name.startsWith("spinX")) spinners.push({ node, axis: "x" });
-          if (node.name.startsWith("spinY")) spinners.push({ node, axis: "z" });
-        });
-        variants[state] = model;
-        this.stage.scene.add(model);
-      }
+      const idle = models[`${id}_idle`]!;
       const work = place(spot.work[0], spot.work[1], spot.work[2]);
-      this.stations[id] = { variants, spinners, speed: 0, angle: 0, work, heat: 0, smoke: 0, state: "idle" };
+      const station: Station = {
+        variants: {},
+        shown: idle,
+        spinners: [],
+        speed: 0,
+        angle: 0,
+        work,
+        heat: 0,
+        smoke: 0,
+        state: "idle"
+      };
+      this.stations[id] = station;
+      this.stand(station, "idle", idle, idle, this.stage.scene);
       this.addSprays(id, work);
     }
+  }
+
+  /** Stands a station's running or broken-down model, which loads after the floor is shown. */
+  addVariant(id: string, state: StationState, model: THREE.Object3D) {
+    const station = this.stations[id];
+    if (!station || station.variants[state]) return;
+    this.stand(station, state, model, model, this.stage.scene);
+    // A second machine standing in the spare bay is this station's model again, so it gets its copy too.
+    const copy = this.second?.base === id ? this.stations[`${id}-2`] : undefined;
+    if (copy && this.second) this.standCopy(copy, state, model, id, this.second.wrap);
+  }
+
+  /** Puts one state's model under a parent, hidden unless it is the state on show, and finds what turns in it. */
+  private stand(
+    station: Station,
+    state: StationState,
+    model: THREE.Object3D,
+    holder: THREE.Object3D,
+    parent: THREE.Object3D
+  ) {
+    model.traverse((node) => {
+      // Only the pivot turns. The mesh hanging from it shares its name's start and sits metres
+      // off its own origin, so turning it too would swing the part out across the floor.
+      if (!node.children.some((child) => child.name === `${node.name}_mesh`)) return;
+      if (node.name.startsWith("spinX")) station.spinners.push({ node, axis: "x" });
+      if (node.name.startsWith("spinY")) station.spinners.push({ node, axis: "z" });
+    });
+    station.variants[state] = holder;
+    holder.visible = state === "idle" ? station.shown === holder : false;
+    parent.add(holder);
+  }
+
+  /** Copies one state's model of a station for its second machine, moved so the copy stands on the wrap's middle. */
+  private standCopy(copy: Station, state: StationState, model: THREE.Object3D, base: string, wrap: THREE.Group) {
+    const from = this.stage.layout.stations[base]!;
+    const twin = model.clone(true);
+    twin.visible = true;
+    const held = new THREE.Group();
+    held.position.copy(place(from.at[0], from.at[1])).negate();
+    held.add(twin);
+    this.stand(copy, state, twin, held, wrap);
   }
 
   /**
@@ -95,27 +134,28 @@ export class Stations {
     const wrap = new THREE.Group();
     wrap.position.copy(place(bay[0], bay[1]));
     wrap.scale.setScalar(0.001);
-    const variants = {} as Record<StationState, THREE.Object3D>;
-    const spinners: Station["spinners"] = [];
-    for (const state of STATES) {
-      const model = first.variants[state].clone(true);
-      model.visible = true;
-      model.traverse((node) => {
-        if (!node.children.some((child) => child.name === `${node.name}_mesh`)) return;
-        if (node.name.startsWith("spinX")) spinners.push({ node, axis: "x" });
-        if (node.name.startsWith("spinY")) spinners.push({ node, axis: "z" });
-      });
-      const held = new THREE.Group();
-      held.position.copy(place(from.at[0], from.at[1])).negate();
-      held.add(model);
-      held.visible = state === "idle";
-      variants[state] = held;
-      wrap.add(held);
-    }
     this.stage.scene.add(wrap);
     const spot = this.stage.layout.stations[id]!;
     const work = place(spot.work[0], spot.work[1], spot.work[2]);
-    this.stations[id] = { variants, spinners, speed: 0, angle: 0, work, heat: 0, smoke: 0, state: "idle" };
+    // Its model on show is set below, once the idle copy stands.
+    const copy: Station = {
+      variants: {},
+      shown: new THREE.Group(),
+      spinners: [],
+      speed: 0,
+      angle: 0,
+      work,
+      heat: 0,
+      smoke: 0,
+      state: "idle"
+    };
+    for (const state of STATES) {
+      const model = first.variants[state];
+      if (model) this.standCopy(copy, state, model, base, wrap);
+    }
+    copy.shown = copy.variants.idle!;
+    copy.shown.visible = true;
+    this.stations[id] = copy;
     this.addSprays(id, work, base);
     this.second = { base, wrap, grown: 0 };
   }
@@ -226,10 +266,13 @@ export class Stations {
     let arc = 0;
     for (const [id, station] of Object.entries(this.stations)) {
       const state = frame.stations[id] ?? "idle";
-      if (state !== station.state) {
-        station.variants[station.state].visible = false;
-        station.variants[state].visible = true;
-        station.state = state;
+      station.state = state;
+      // Until a state's own model has loaded, the idle one stands in for it.
+      const model = station.variants[state] ?? station.variants.idle!;
+      if (model !== station.shown) {
+        station.shown.visible = false;
+        model.visible = true;
+        station.shown = model;
       }
       // Machines wind up and down; they do not start at full speed.
       station.speed = damp(station.speed, state === "running" ? 1 : 0, 2.2, dt);

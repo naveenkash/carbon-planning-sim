@@ -253,6 +253,7 @@ export const Floor = forwardRef<FloorHandle, Props>(function Floor(
         opened.onOver = (held, under) => live.current.hands?.over(held, under) ?? null;
         opened.onDrop = (held, under) => live.current.hands?.drop(held, under) ?? false;
         opened.onPick = (under) => live.current.hands?.pick(under);
+        opened.onArrive = wake;
         setReady(true);
         onReady?.();
         wake();

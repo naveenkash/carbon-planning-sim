@@ -65,8 +65,14 @@ play it in the running game.
 
 - `art/factory.py` and `art/environment.py` are entry scripts only. The builders are modules of `art/workshop/` and
   `art/surroundings/`: one module per kind of thing, and a module imports only from modules that do not import it.
-- Both builds are repeatable: the same script writes the same bytes. After a change that should not alter a model,
-  rebuild and check `git status` shows no file in `public/models` changed.
+- Blender writes the models to `art/out` (not committed). `pnpm models` compresses them into `public/models`,
+  which the game loads and is committed. The game's loader has the decoder for them (`src/floor/scene/world.ts`).
+- Both steps are repeatable: the same script writes the same bytes. After a change that should not alter a model,
+  rebuild, run `pnpm models` and check `git status` shows no file in `public/models` changed.
+- The game waits only for the models the first picture needs. A station's running and broken-down models and the
+  land round the workshop load after the floor is shown, so a model added to the first set makes every player wait.
+- A model is asked for by the version of the whole set (`modelUrl`), and `vercel.json` lets a browser keep it for
+  good. Ask for a file in `public/models` only through `modelUrl`, or a browser keeps an old one.
 - `build.py` in each package says what is built and in what order.
 
 ## Known debt

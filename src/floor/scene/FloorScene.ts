@@ -21,7 +21,7 @@ import { Stations } from "./stations.ts";
 import { StockBays } from "./stock.ts";
 import type { Held, Under } from "./types.ts";
 import { Walls } from "./walls.ts";
-import { castShadows, loadModels } from "./world.ts";
+import { castShadows, LATE_STATES, loadModels, modelUrl } from "./world.ts";
 
 export type { Held, Under } from "./types.ts";
 
@@ -36,6 +36,9 @@ export class FloorScene {
   private bays: StockBays;
   private grip: Hands;
   private ripples: Rings;
+
+  /** Called when a model that loads late is in the scene, so a floor at rest is drawn again. */
+  onArrive: (() => void) | null = null;
 
   private constructor(host: HTMLElement, overlay: HTMLElement, layout: Layout) {
     this.stage = new Stage(host, overlay, layout);
@@ -61,10 +64,27 @@ export class FloorScene {
     const scene = new FloorScene(host, overlay, layout);
     scene.build(models);
     // The land around the workshop is scenery: the game plays without it, so it may load late or not at all.
-    loader.loadAsync(`${base}environment.glb`).then(
-      (gltf) => scene.lights.addSurroundings(gltf.scene),
+    loader.loadAsync(modelUrl(base, "environment.glb")).then(
+      (gltf) => {
+        scene.lights.addSurroundings(gltf.scene);
+        scene.onArrive?.();
+      },
       () => undefined
     );
+    // So are a station's running and broken-down models: every station stands idle until a week runs.
+    for (const id of Object.keys(layout.stations)) {
+      for (const state of LATE_STATES) {
+        loader.loadAsync(modelUrl(base, `${id}_${state}.glb`)).then(
+          (gltf) => {
+            if (scene.stage.disposed) return;
+            castShadows({ [state]: gltf.scene });
+            scene.machines.addVariant(id, state, gltf.scene);
+            scene.onArrive?.();
+          },
+          () => undefined
+        );
+      }
+    }
     return scene;
   }
 

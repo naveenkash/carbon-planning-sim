@@ -6,7 +6,8 @@ import os
 # The art folder: one level above this package.
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-OUT = os.path.join(HERE, "..", "public", "models", "environment.glb")
+# Blender writes here; `pnpm models` compresses it into public/models for the game.
+OUT = os.path.join(HERE, "out", "environment.glb")
 
 PI = math.pi
 

@@ -3,7 +3,8 @@
 
 Run:  blender -b -P art/environment.py
 
-Writes public/models/environment.glb with three top-level nodes:
+Writes art/out/environment.glb (`pnpm models` compresses it into public/models)
+with three top-level nodes:
   env_near    all within 60 m of the workshop: casts and receives shadows
   env_far     the rest, out to the horizon: no shadows
   env_lights  windows and street-light heads, one emissive material the game turns up at night

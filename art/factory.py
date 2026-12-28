@@ -4,7 +4,8 @@
 Run:  blender -b -P art/factory.py
 
 Everything is modelled by this script, so the art can be rebuilt and changed
-like code. It writes to public/models:
+like code. It writes to art/out, and `pnpm models` compresses that into
+public/models for the game:
   floor.glb              the building, its yard and everything that stays put
   <station>_<state>.glb  each station, standing where it belongs on the floor
   prop_<name>.glb        what moves: carts of parts, bikes, the delivery van
