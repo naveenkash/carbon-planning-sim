@@ -47,7 +47,7 @@ function orderCard(r: Rng, monday: string, number: number, rush: boolean, relaxe
 }
 
 /** How many orders arrive in each of the first weeks, before the run deals its usual number. */
-export const OPENING_ORDERS: readonly number[] = [1, 2, 3];
+const OPENING_ORDERS: readonly number[] = [1, 2, 3];
 
 export type Draw = {
   rng: Rng;

@@ -60,7 +60,7 @@ export function customerCard(name: string): CustomerCard {
   };
 }
 
-export const MOOD_START = 3;
+const MOOD_START = 3;
 export const MOOD_MAX = 5;
 
 /**

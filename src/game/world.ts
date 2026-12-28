@@ -4,7 +4,7 @@ import { emptyScenario, type Scenario, type ScenarioRoutingStep, scenarioItem } 
 /** A run starts on this Monday. */
 export const START_DAY = "2027-01-04";
 export const RUN_WEEKS = 8;
-export const TIME_ZONE = "UTC";
+const TIME_ZONE = "UTC";
 
 export const STATIONS = ["saw", "welder", "paint", "bench"] as const;
 export type StationId = (typeof STATIONS)[number];

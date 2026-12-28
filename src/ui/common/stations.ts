@@ -35,7 +35,7 @@ export const loadLabel = (row: StationCapacity) =>
 
 export const STATION_SHORT: Record<StationId, string> = { saw: "Saw", welder: "Weld", paint: "Paint", bench: "Bench" };
 
-export const STATION_COLOR: Record<StationId, string> = {
+const STATION_COLOR: Record<StationId, string> = {
   saw: "#2f6fde",
   welder: "#e2530a",
   paint: "#0d8ea0",

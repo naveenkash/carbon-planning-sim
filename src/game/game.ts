@@ -57,7 +57,6 @@ const WEEKDAYS = [1, 2, 3, 4, 5];
 const ROSTER_WEEKS_AHEAD = 12;
 const EVENING_HOURS = 6;
 
-/** Everyone at their home station, Monday to Friday. */
 /** Carbon's reorder policies, the simplest to read first. */
 export const REORDER_POLICIES = [
   "Demand-Based Reorder",
@@ -77,7 +76,7 @@ export const DEADLINE_TYPES = [
   "No Deadline"
 ] as const satisfies readonly DeadlineType[];
 /** A job starts in the middle, so it can be moved ahead of others as well as behind them. */
-export const DEFAULT_PRIORITY = 3;
+const DEFAULT_PRIORITY = 3;
 export const MAX_PRIORITY = 5;
 
 /** Every place somebody can work this week: the four stations, and the second machine if one is rented. */
@@ -92,7 +91,8 @@ export function abilitiesOf(state: GameState, personId: PersonId): StationId[] {
   return [...own, ...learned.filter((id) => !own.includes(id))];
 }
 
-export function homeRoster(): Roster {
+/** Everyone at their home station, Monday to Friday. */
+function homeRoster(): Roster {
   return Object.fromEntries(CREW.map((person) => [person.id, WEEKDAYS.map(() => person.home)])) as Roster;
 }
 

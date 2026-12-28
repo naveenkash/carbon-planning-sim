@@ -36,7 +36,7 @@ export const CANCEL_PENALTY_RATE = 0.25;
 export const CALL_BONUS = 40;
 
 /** What one point of goodwill is worth in the final score. */
-export const GOODWILL_VALUE = 60;
+const GOODWILL_VALUE = 60;
 /** Below this the bank closes the shop. */
 export const BANKRUPT_AT = -3000;
 

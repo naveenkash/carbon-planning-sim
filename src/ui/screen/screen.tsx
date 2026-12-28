@@ -431,6 +431,8 @@ export function useScreenState() {
     // What was open for editing belongs to the week that is now running.
     setJobOpen(null);
     setPicked(null);
+    // A customer still on the phone about a new order hangs up: the week's own calls come next.
+    setCall(null);
     sound.play("start");
     // The planner plays the same week from the same Monday, pressing every ticket on its day and nothing else.
     const from =
@@ -655,7 +657,6 @@ export function useScreenState() {
     return true;
   };
 
-  /** Who a figure on the floor is: the people there on Monday, the last of them first, as the floor picks them up. */
   /** The person a figure on the floor is: the one picked up is the one who moves. */
   const personAt = (who: string, place: string) =>
     CREW.find((person) => person.name === who && (state.roster[person.id]?.[0] ?? null) === place) ?? null;
